@@ -2,6 +2,16 @@
 
 A 96-second, single-shot demoscene loop for Apple silicon. A neon equalizer fills the screen. The camera pulls back to reveal a face, then follows the figure through a flooded alley, a rainforest and a sea of floating chips.
 
+<p align="center">
+  <img src="docs/clips/awakening.webp" width="32%" alt="Cyan eyes open beneath the neon equalizer">
+  <img src="docs/clips/undertow.webp" width="32%" alt="Cables pull the figure beneath the flooded alley">
+  <img src="docs/clips/breakout.webp" width="32%" alt="Vines snap as the figure lunges into the rainforest">
+  <br>
+  <img src="docs/clips/river.webp" width="32%" alt="A hand skims the river on a bank past the waterfalls">
+  <img src="docs/clips/descent.webp" width="32%" alt="The figure dives into sunlit clouds">
+  <img src="docs/clips/silicon.webp" width="32%" alt="The camera flies between chips suspended in the clouds">
+</p>
+
 C and AArch64 NEON assembly generate the geometry, textures, lighting and stereo score. The CPU renders **1024 × 768** frames at a target of **60 fps**. The signed app, including its decoder, measured **62,641 bytes** on an M4.
 
 ## Run
