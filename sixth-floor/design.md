@@ -1,0 +1,131 @@
+# Another Sixth Floor · Design
+
+At 88.5 seconds the dark feathers at the end of the wing still have trouser seams. To reproduce that moment, the player needs the positions of the folds, the direction of the wind and the timing of the music. It can calculate all three from a sample index. That choice also makes it possible to seek directly into the transformation.
+
+![Laundry lifting off the rack and opening into a wing](docs/clips/unfurl.webp)
+
+The signed player occupies **1,979,072 bytes**. The largest two items are a 150-second stereo recording and the images that give the world its particular surfaces. The buildings, machines, fish and birds are described by code. The cat is the one stored character mesh.
+
+## From one sample to one frame
+
+```text
+Embedded HE-AAC ──► decoder on producer thread ──► PCM cache ──► NEON ──► audio ring
+                                                                             │
+                                                           Core Audio consumes frames
+                                                                             │
+                                                                    sample position
+                                                                             │
+                          ┌──────────────────────────────────────────────────┘
+                          ▼
+             timing rails + envelopes ──► camera and poses ──► instance and vertex buffers
+                                                                           │
+                               Metal passes ◄───────────────────────────────┘
+                                   │
+                        drawable or BGRA capture
+```
+
+[Intro.mm](src/Intro.mm) owns the window, transport, Metal pipelines and command queue. [Show.hpp](src/Show.hpp) selects the scene from the choreography clock. The scene functions fill a shared frame description and draw lists. The same render path serves the window, the offline validator and the README clips.
+
+### Two clocks for different jobs
+
+The audio device consumes 48,000 stereo frames per second. At 60 Hz, one output frame spans exactly 800 audio frames. Live playback reads the position consumed by the callback. Offline capture visits `0, 800, 1600, …` or accepts a list of absolute times. If a draw takes too long, the next camera pose follows the music.
+
+[Motion.inc](sound/Motion.inc) stores 41 boundaries for 40 intervals. Within each interval, [ScoreMotion.hpp](src/ScoreMotion.hpp) normalizes the sample position to `u` and applies a signed easing coefficient `e`.
+
+```text
+progress = u + e × (u² × (3 − 2u) − u)
+```
+
+The correction vanishes at both endpoints. A shot can linger before an accent without moving that accent. Separate arrays of attacks give the pedal, wheel, needle and wing their own phases. The needle makes 80 strikes. The bird's downstroke lands on each of 34 selected beats.
+
+Eight continuous envelopes supply local intensity. The build transposes 15,000 rows of eight bytes into eight contiguous tracks. Adjacent values of the same signal compress well together. Playback interpolates between 100 Hz samples, including at arbitrary seek positions.
+
+### Keeping the callback small
+
+[Recording.hpp](sound/Recording.hpp) exposes the embedded M4A bytes to AudioToolbox through read and length callbacks. The producer decodes up to the next 8,192-frame boundary, applies a soft knee to large peaks and retains interleaved PCM16. [PCM.hpp](sound/PCM.hpp) widens eight signed samples at a time and scales by 2⁻¹⁵ with NEON. A 32,768-frame ring separates that work from the device callback.
+
+The producer publishes its write position after filling the block. The callback copies the available range and leaves any missing tail silent. A seek stops the audio unit and joins the producer before resetting the cursors. Backward jumps reuse decoded pages. A forward jump beyond the cache decodes the gap once. At the end the PCM cache holds 28,800,000 bytes. The two-megabyte constraint applies to the signed file on disk.
+
+## Geometry that carries a transition
+
+### An apartment block with no stored floors
+
+[World.hpp](src/World.hpp) maintains a stack of affine bases. The axes carry scale, so moving a balcony moves its mullions, pots and folding rack together. [Mesh.hpp](src/Mesh.hpp) builds four reusable meshes for boxes, spheres, cylinders and rings. Repeating objects contribute transforms, tint and a material ID to instanced draws. Seeded variations stay fixed on the same apartment after a seek.
+
+A second path emits triangles for surfaces whose outlines change with the pose. The carp in [Koi.hpp](art/Koi.hpp) uses a series of dorsal and belly measurements in the coordinates of the original side image. Elliptical sections add thickness. Bending the centerline carries those sections and their texture coordinates through the jump.
+
+### How the sheet becomes a wing
+
+The camera follows one trajectory across three score intervals from 84.749 to 93.015 seconds. The sheet contributes 17 light pleats. The two trouser legs contribute six and five dark pleats. Each pleat shares a boundary with its neighbor while the fabric is taut.
+
+1. [Slipstream.hpp](art/Slipstream.hpp) integrates a rotating tangent along the cloth. The belly can inflate while the seam remains attached to the rack. Release travels across the seam, with a delay at the heavier cuffs.
+2. Each strip samples left, middle and right columns on the cloth. A delayed split factor moves those columns toward the posed feather. The additional displacement `4f(1 − f) × curl × v` peaks halfway through the turn and vanishes at both ends. The hem travels around the shoulder instead of collapsing into it.
+3. The shader receives interpolated surface normals with consistent orientation. The two sides retain different tints as the dark tips separate. [WingLoom.hpp](art/WingLoom.hpp) transfers the gaze from the inflated sheet to the shoulder, then widens the view as the suspension lines tighten.
+
+The water interaction uses the same principle. [Block.hpp](art/Block.hpp) evaluates a toe trajectory at the current and earlier times. A droplet starts where the claw was when it touched the water. The trail can be reconstructed after a seek without replaying a particle simulation.
+
+### Keeping the paws on the beat
+
+The production model was simplified from 92,397 to 24,000 triangles. A first reduction moved the earliest paw contact. Locking 973 vertices on the pads and toes kept that contact at sample **7,094,457**, or 147.8011875 seconds. The shipped mesh has 18,203 vertices and a 30-bone rig.
+
+[Skin.hpp](art/Skin.hpp) reverses the mesh encoding at startup. A vertex occupies 20 bytes after decoding. It contains three 16-bit coordinates, three signed normal bytes, three weight bytes, four bone indices and two 16-bit UVs. The fourth weight is the remainder to 255. Each byte column is stored separately. The coordinate, UV and index streams use zigzagged differences with 16-bit wraparound. The other columns use byte differences. XZ then codes the resulting planes.
+
+[Tabby.hpp](art/Tabby.hpp) evaluates the skeleton and eyelids for each pose. [Landing.hpp](src/Landing.hpp) holds the support paw fixed while the body moves over it. The tests check the deforming skin against the sill as well as the joint targets.
+
+## Texture budget
+
+### Recover the material from a small color map
+
+The eight scanned surfaces enter [Maps.hpp](src/Maps.hpp) as WebP images. ImageIO decodes them into a 512 × 512 working array. At startup the `materials` kernel in [scene.metal](art/scene.metal) dispatches a 1536 × 1536 grid for each layer.
+
+A center sample and its four neighbors supply a local residual and a gradient. With left, right, upper and lower neighbors named L, R, U and D, the kernel starts from
+
+```text
+ridge    = center − (L + R + U + D) / 4
+normalXY = 0.83 × (L.green − R.green, D.green − U.green)
+```
+
+The residual strengthens existing ridges. The high-frequency terms depend on the material. Wood uses elongated noise along the grain. Linen combines two perpendicular waves. Denim uses diagonal twill. Plaster and concrete cut pits into the height field. These terms live in texture space, so the fine pattern follows the moving surface.
+
+| GPU array | R | G | B | A |
+| --- | --- | --- | --- | --- |
+| Albedo | Red | Green | Blue | 1 |
+| Detail | Biased normal X | Biased normal Y | Occlusion | Roughness |
+
+The two RGBA8 arrays occupy 144 MiB at level zero. Generating their mipmaps after reconstruction gives the minification filter access to the fine pattern. The fish and the coat use a separate `emboss` kernel that samples luminance differences at one- and three-texel offsets. The generated normals approximate relief. They cannot recover every groove present in the source scans.
+
+### Spend resolution where the camera sees it
+
+The tabby's UV islands scatter one eye and its surrounding fur across several parts of the atlas. A rectangular face crop would include unrelated body regions. During production, the posed triangles were projected from six points in the close-up. A depth test selected visible samples. Perspective-correct UV interpolation then counted how many screen samples landed in each 128 × 128 tile of the 4096² atlas.
+
+The player keeps the 48 selected [tile IDs](media/face.txt), their [WebP patches](media/face/) and a low-resolution coat. The patches cost 113,054 bytes and cover 4.69% of the atlas. An eight-texel transition blends each exposed edge into the base. Adjacent detailed tiles meet at full strength. Mipmaps are generated after the patches are in place.
+
+## Rendering the frame
+
+Three sets of shared buffers let the CPU prepare geometry while Metal consumes earlier submissions. A completion handler releases each slot. For a normal frame the renderer runs a 3072² shadow pass, a four-sample HDR geometry pass, half-resolution lighting, two scales of separable bloom, then the final composite. Glass and flooded shots add a 1280 × 720 reflection pass. The close-up droplet can sample a balcony view rendered once at startup.
+
+The woodcut sequence thresholds luminance into ink and paper. Denim texture modulates two sets of hatch lines. In flight, the renderer evaluates the previous lens at most 800 samples earlier, clamped to the start of the current shot. Depth and the previous camera basis give a screen-space displacement. The tracked bird and its load receive motion compensation. Seeking straight into a banking shot therefore produces a usable shutter even when the preceding displayed frame came from another scene.
+
+## What the signed file contains
+
+The build uses `-Oz`, link-time optimization and dead stripping. [bake.py](tools/bake.py) writes texture offsets, track data and the compressed Metal source before compilation. [Art.S](src/Art.S) and [PCM.S](sound/PCM.S) embed read-only sections. macOS loads the ARM instructions directly. The final build steps sign the Mach-O, verify it and copy the checked bytes to `dist/`.
+
+| Component | Bytes |
+| --- | ---: |
+| 40 kbps HE-AAC recording with container and index | 771,335 |
+| 14 WebP images and 48 coat tiles | 585,108 |
+| Encoded mesh and weights | 242,888 |
+| Native instruction section | 198,584 |
+| Eight timing envelopes | 70,232 |
+| Compressed Metal source | 15,536 |
+| Headers, constants, linker data and alignment | 91,245 |
+| Code signature | 4,144 |
+| **Signed arm64 executable** | **1,979,072** |
+
+The M4 reference build leaves 20,928 bytes to the decimal 2 MB boundary. Run `make audit` to inspect your build. [audit.py](tools/audit.py) reads Mach-O load commands, verifies the signature and separates file-backed data from zero-filled virtual storage. The preview animations and the optional Finder wrapper are outside the executable.
+
+## Regression checks
+
+`make check` exercises 800 random seeks, the audio ring, PCM conversion, 100 Hz envelopes, clearances and 9,000 offscreen frames. [The flight test](tests/bird_clearance.cpp) compares the lens-only path with full scene evaluation. [The rack test](tests/rack_clearance.cpp) samples the transformation at 120 Hz. [The paw test](tests/hind_clearance.cpp) measures first water contact from the skinned vertices. Bounding boxes and sampled positions catch regressions in staging and timing but cannot rule out every triangle intersection.
+
+On the M4 reference run, Metal took 6.12 ms at the median and 13.46 ms at the 99th percentile. Every fifteenth frame was sampled for low contrast, with the final half-second fade excluded. The real-time `make monitor` check separately records frame submissions and audio underruns.

@@ -1,0 +1,108 @@
+[
+  {
+    "id": "worn_cracked_plaster",
+    "name": "Worn Cracked Plaster",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "url": "https://polyhaven.com/a/worn_cracked_plaster",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "dirty_concrete",
+    "name": "Dirty Concrete",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "url": "https://polyhaven.com/a/dirty_concrete",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "rusty_metal_03",
+    "name": "Rusty Metal 03",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "url": "https://polyhaven.com/a/rusty_metal_03",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "wood_table_worn",
+    "name": "Wood Table Worn",
+    "authors": {
+      "Dimitrios Savva": "Photography",
+      "Rico Cilliers": "Processing"
+    },
+    "url": "https://polyhaven.com/a/wood_table_worn",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "rough_linen",
+    "name": "Rough Linen",
+    "authors": {
+      "colormass": "Photography",
+      "Rico Cilliers": "Processing"
+    },
+    "url": "https://polyhaven.com/a/rough_linen",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "denim_fabric",
+    "name": "Denim Fabric",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "url": "https://polyhaven.com/a/denim_fabric",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "aerial_grass_rock",
+    "name": "Aerial Grass Rock",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "url": "https://polyhaven.com/a/aerial_grass_rock",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "worn_mossy_plasterwall",
+    "name": "Worn Mossy Plasterwall",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "url": "https://polyhaven.com/a/worn_mossy_plasterwall",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "kloofendal_48d_partly_cloudy_puresky",
+    "name": "Kloofendal 48d Partly Cloudy (Pure Sky)",
+    "authors": {
+      "Greg Zaal": "Original",
+      "Jarod Guest": "Sky edits"
+    },
+    "url": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "qwantani_sunset_puresky",
+    "name": "Qwantani Sunset (Pure Sky)",
+    "authors": {
+      "Greg Zaal": "Photography",
+      "Jarod Guest": "Processing"
+    },
+    "url": "https://polyhaven.com/a/qwantani_sunset_puresky",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "cat",
+    "name": "Tabby Cat",
+    "authors": {
+      "Grab3D": "Original mesh, 4K albedo and tangent normal"
+    },
+    "url": "https://grab3d.com/models/animals/cat/",
+    "download": "https://grab3d.com/dl/cat/cat.glb",
+    "sha256": "1f6af2bf9d0cb49765c7fd681f9d94cef0f014ddb1a000a2cb5bcc8dd3a8140c",
+    "license": "CC0-1.0",
+    "changes": "Retopology by simplification, joint weights, new skeleton, whiskers, eye response, inverse kinematics and gait."
+  }
+]

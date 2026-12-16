@@ -1,38 +1,42 @@
-# Subsignal 64K
+# NEON demos for Apple silicon
 
-A 96-second, single-shot demoscene loop for Apple silicon. A neon equalizer fills the screen. The camera pulls back to reveal a face, then follows the figure through a flooded alley, a rainforest and a sea of floating chips.
+Two real-time films with different answers to the same question. How much of a world can a small Mac executable draw?
 
-<p align="center">
-  <img src="docs/clips/awakening.webp" width="32%" alt="Cyan eyes open beneath the neon equalizer">
-  <img src="docs/clips/undertow.webp" width="32%" alt="Cables pull the figure beneath the flooded alley">
-  <img src="docs/clips/breakout.webp" width="32%" alt="Vines snap as the figure lunges into the rainforest">
-  <br>
-  <img src="docs/clips/river.webp" width="32%" alt="A hand skims the river on a bank past the waterfalls">
-  <img src="docs/clips/descent.webp" width="32%" alt="The figure dives into sunlit clouds">
-  <img src="docs/clips/silicon.webp" width="32%" alt="The camera flies between chips suspended in the clouds">
+| Demo | Renderer | Duration | Signed size on M4 |
+| --- | --- | ---: | ---: |
+| [Another Sixth Floor](sixth-floor/) | Metal and NEON · 1920 × 1080 | 2:30 | 1,979,072 B executable |
+| [Subsignal 64K](subsignal/) | CPU and NEON · 1024 × 768 | 1:36 loop | 62,641 B app |
+
+## [Another Sixth Floor](sixth-floor/README.md)
+
+A drop of water falls past an endless stack of apartments. A carp escapes an enamel basin, a cat works a sewing machine, and the laundry takes a balcony into the sky.
+
+<p>
+  <a href="sixth-floor/"><img src="sixth-floor/docs/clips/koi.webp" width="32%" alt="A carp springs out of a painted enamel basin"></a>
+  <a href="sixth-floor/"><img src="sixth-floor/docs/clips/unfurl.webp" width="32%" alt="A sheet billows and unfolds into a crane's wing"></a>
+  <a href="sixth-floor/"><img src="sixth-floor/docs/clips/water.webp" width="32%" alt="Cranes skim flooded rice fields carrying glass balconies"></a>
 </p>
 
-C and AArch64 NEON assembly generate the geometry, textures, lighting and stereo score. The CPU renders **1024 × 768** frames at a target of **60 fps**. The signed app, including its decoder, measured **62,641 bytes** on an M4.
+`make -C sixth-floor run` · macOS 14+ · [Design and byte budget](sixth-floor/design.md)
 
-## Run
+## [Subsignal 64K](subsignal/README.md)
 
-Use an Apple silicon Mac with macOS 13 or later and the Xcode Command Line Tools.
+A neon equalizer turns out to be part of a face. One camera follows the figure through water, vines and a landscape of floating silicon.
 
-```sh
-make run
-```
+<p>
+  <a href="subsignal/"><img src="subsignal/docs/clips/awakening.webp" width="32%" alt="The camera pulls away from a glowing forehead display"></a>
+  <a href="subsignal/"><img src="subsignal/docs/clips/river.webp" width="32%" alt="A hand cuts the river surface near a waterfall"></a>
+  <a href="subsignal/"><img src="subsignal/docs/clips/silicon.webp" width="32%" alt="Circuit boards and chips drift in the clouds"></a>
+</p>
 
-Keep `Subsignal 64K.app` intact. The renderer spans the executable and the signed property list. At launch it expands in memory using the macOS JIT API. Playback needs no temporary files, child processes, external assets or third-party libraries.
+`make -C subsignal run` · macOS 13+ · [Design and byte budget](subsignal/design.md)
 
-| Key | Action |
-| --- | --- |
-| Space | Pause or resume |
-| ← / → | Seek four seconds |
-| R | Restart |
-| M | Toggle sound |
-| F | Toggle full screen |
-| Esc / Q | Quit |
+## Build
 
-`make` builds the app, verifies its signature and enforces a 64,000-byte limit. `make check` tests every frame and the full soundtrack. `make clean` removes the app and build directory.
+Use an Apple silicon Mac with the Xcode Command Line Tools. Each directory builds independently. Another Sixth Floor also uses Python 3 with the standard `lzma` module. Neither demo downloads assets at build time or during playback.
 
-[Design notes](design.md) cover the camera, character rig, software renderer, audio and size budget.
+From the repository root, `make` builds both demos and `make check` runs both test suites. The full check needs a Metal device and the macOS audio frameworks. The independent builds enforce their size limits after local signing.
+
+## License
+
+[MIT](LICENSE) © 2026 Yuzhong Wen. See [Another Sixth Floor's media credits](sixth-floor/CREDITS.md) for the soundtrack and asset sources.
