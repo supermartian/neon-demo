@@ -170,7 +170,14 @@ inline void radiograph(float t) {
     look = lerp(look, center, orbit);
     e = lerp(e, center + v(.15, .034, .281), macro);
     look = lerp(look, center, macro);
-    camera(e, look, 34 + .43f * kick, -.043 + .11 * w - .17 * orbit + .035 * macro);
+    // Both sets share the same hub, spindle angle and optical axis. Approach
+    // in wheel units so the screw fills the same pixels at either scale.
+    float join = smooth(35.15f, 37.5f, t);
+    float yaw = -.12f + .075f * sinf(swim);
+    V normal = v(sinf(yaw), 0, cosf(yaw));
+    camera(lerp(e, center + normal * (.47f * radius), join),
+           lerp(look, center + normal * (.31f * radius), join), mix(34 + .43f * kick, 32, join),
+           mix(-.043 + .11 * w - .17 * orbit + .035 * macro, 0, join));
 }
 
 constexpr float Bed = .774f, Needle = -.179f;
@@ -476,8 +483,7 @@ inline void machine(float t, float a) {
     ball(v(.15, .966, 0), v(.072, .068, .067), coat, METAL);
     cone(v(.15, .966, 0), v(-.153, .972, 0), .064, .041, coat, METAL);
     cone(v(-.091, .97, 0), v(-.178, .972, 0), .043, .055, coat, METAL);
-    if (t < 41.25 || (t > 46.87 && t < 52.5))
-        arabesque();
+    arabesque();
 
     cone(v(-.177, .87, 0), v(-.177, 1.009, 0), .038, .056, coat, METAL);
     for (float yy : {.874f, .883f, 1.009f, 1.013f})
@@ -555,7 +561,7 @@ inline void embroidery(float t, float a) {
     float q = ScoreMotion::needlePosition(sampleTime);
     float feed = (floorf(q) + smooth(.21f, .49f, q - floorf(q))) * .0035f;
     float color = smooth(49, 51, t);
-    bool close = t >= 48.75, macro = t >= 52.5;
+    bool close = t >= 47.35, macro = t >= 48.16;
     float accent = beat(0, .17) * .5f + beat(2, .082) * .5f;
     auto loc = [&](float x, float z, float h = 0) {
         float y = .006 * smooth(.02, .18, fabsf(x)) * (.55 + .45 * cosf(x * 150 + z * 21)) +
@@ -798,7 +804,7 @@ inline void embroidery(float t, float a) {
 }
 inline void underside(float t) {
     float s = smooth(58.125, 60, t), turn = smooth(58.22, 59.55, t);
-    style = s > .57 ? 3 : 2;
+    style = 2;
     light(v(-.1, .99, .025), 0xffe7be, 0xffeccd, 0xffe9b8, .005, 1.22, .39);
     // Woven canopy from below. Radial warp fibers follow the spreading puncture.
     float r = .068 + .162 * s;
@@ -886,7 +892,8 @@ inline void underside(float t) {
         .0052, 206, 18);
     pop();
     box(v(0, .90, 0), v(4, .1, 4), 0xfff1ce, GLOW);
-    camera(v(.144 * (1 - s), -.526 + .067 * s, .213 - .202 * s), v(0, -.048, 0), 42, -.17 - .56 * s);
+    camera(v(.144 * (1 - s), -.526 + .067 * s + .351 * smooth(59.15, 60, t), .213 - .202 * s),
+           v(0, -.048, 0), 42, -.17 - .56 * s);
 }
 inline void scene(float t) {
     if (t < 24.375) {
@@ -926,39 +933,30 @@ inline void scene(float t) {
     float still = floorf(t * 12) / 12;
     float a = ScoreMotion::wheelPhase(sampleTime);
     light(v(-.93, .47, .193), 0xffda98, 0x738090, 0xf8d4a6, .018, 1.015, .309);
-    if (t < 41.25) {
-        float u = smooth(37.5, 40.37, t);
-        camera(lerp(axle() + v(.132, .017, .046), v(.56, .967, .91), u),
-               lerp(axle(), v(0, .920, .012), u), 32 - 4.98 * u, -.132 * (1 - u));
-    } else if (t < 46.875) {
-        float u = smooth(41.25, 45.68, t);
-        light(v(-.94, .24, .49), 0xffd285, 0x675649, 0xbb924f, .026, .97, .227);
-        camera(lerp(v(-.328, .309, 1.061), v(.115, .367, .911), u), v(-.038, .33 + .006 * u, .081),
-               34.3 + .84 * beat(0), -.018 + .04 * u);
-    } else if (t < 48.75) {
-        float u = smooth(46.931, 48.48, t);
-        float shift = smooth(.23, .51, u);
-        camera(v(.09 + .387 * shift, .316 + .366 * u + .153 * shift,
-                 .546 + .089 * shift - .11 * smooth(.56, .81, u)),
-               v(.225 - .142 * shift, .396 + .284 * u + .263 * shift, .105 - .083 * shift), 35,
-               -.159 + .21 * u);
-    } else if (t < 52.5) {
-        float u = smooth(48.75, 52.5, t);
-        camera(v(Needle + .013 - .02 * u, 1.009 - .067 * u, .252 - .121 * u),
-               v(Needle - .005, Bed + .008, .031 - .016 * u), 32, -.024);
-    } else {
-        float u = .51 * smooth(52.5, 54.71, t) + .49 * smooth(56.36, 58.08, t);
-        camera(
-            v(Needle - .052 + .036 * u, Bed + .077 - .042 * u + .014 * sinf(PI * u), .098 - .056 * u),
-            v(Needle, Bed + .006 + .0065 * u * std::max(0.f, cosf(a)), 0), 31, -.19 + .12 * u);
-    }
-    if (t < 52.5) {
-        room(t);
-        table(still, a);
-    } else {
-        box(v(-.042, .729, -.19), v(2, .036, 1.26), 0x804320, WOOD);
-        box(v(0, 1, -1.13), v(4, 2, .05), 0x517469, CONCRETE);
-    }
+    // Follow the belt below the tabletop, arc around the tabby, and come
+    // back up outside the front lip before entering the needle's workspace.
+    static constexpr Mark dolly[] = {
+        {37.5f, {.30712f, .972f, 0}, {.29176f, .972f, 0}, 32},
+        {37.93f, {.393f, .991f, .034f}, {.262f, .972f, .008f}, 32, -.078f},
+        {39.43f, {.627f, 1.017f, .816f}, {.036f, .936f, .014f}, 29, -.052f},
+        {40.35f, {.477f, .956f, 1.031f}, {-.018f, .917f, .012f}, 27},
+        {41.37f, {.065f, .566f, 1.064f}, {.067f, .538f, .121f}, 39, .046f},
+        {42.34f, {-.265f, .301f, 1.035f}, {-.038f, .322f, .081f}, 35, -.018f},
+        {45.45f, {.076f, .353f, .928f}, {-.038f, .336f, .081f}, 34, .022f},
+        {46.97f, {.099f, .353f, .598f}, {.117f, .397f, .105f}, 36, -.079f},
+        {47.84f, {.45f, .81f, .68f}, {.167f, .902f, .064f}, 39, .061f},
+        {48.68f, {.039f, 1.031f, .498f}, {-.103f, .866f, .029f}, 37, .011f},
+        {49.88f, {-.17f, 1.001f, .236f}, {-.184f, .782f, .027f}, 32, -.024f},
+        {51.77f, {-.198f, .951f, .148f}, {-.184f, .782f, .014f}, 32, -.078f},
+        {53.54f, {-.221f, .849f, .087f}, {-.179f, .781f, 0}, 31, -.18f},
+        {55.4f, {-.212f, .843f, .071f}, {-.179f, .781f, 0}, 31, -.13f},
+        {57.34f, {-.199f, .816f, .049f}, {-.179f, .781f, 0}, 31, -.09f},
+        {58.125f, {-.183f, .794f, .022f}, {-.179f, .776f, 0}, 33, -.17f}};
+    travel(dolly, t);
+    relight(smooth(40.17f, 42.2f, t) * (1 - smooth(46.45f, 48.58f, t)), v(-.94, .24, .49), 0xffd285,
+            0x675649, 0xbb924f, .026, .97, .227);
+    room(t);
+    table(still, a);
     machine(t, a);
     embroidery(t, a);
 }

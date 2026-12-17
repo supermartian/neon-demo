@@ -4,7 +4,7 @@ Two real-time films with different answers to the same question. How much of a w
 
 | Demo | Renderer | Duration | Signed size on M4 |
 | --- | --- | ---: | ---: |
-| [Another Sixth Floor](sixth-floor/) | Metal and NEON · 1920 × 1080 | 2:30 | 1,979,072 B executable |
+| [Another Sixth Floor](sixth-floor/) | Metal and NEON · 1920 × 1080 | 2:30 | 1,979,088 B executable |
 | [Subsignal 64K](subsignal/) | CPU and NEON · 1024 × 768 | 1:36 loop | 62,641 B app |
 
 ## [Another Sixth Floor](sixth-floor/README.md)
@@ -17,7 +17,7 @@ A drop of water falls past an endless stack of apartments. A carp escapes an ena
   <a href="sixth-floor/"><img src="sixth-floor/docs/clips/water.webp" width="32%" alt="Cranes skim flooded rice fields carrying glass balconies"></a>
 </p>
 
-`make -C sixth-floor run` · macOS 14+ · [Design and byte budget](sixth-floor/design.md)
+[Play in WebGL 2](https://another-sixth-floor.pages.dev/) · `make -C sixth-floor run` · macOS 14+ · [One-take storyboard](sixth-floor/docs/storyboard.md) · [Design and byte budget](sixth-floor/design.md)
 
 ## [Subsignal 64K](subsignal/README.md)
 

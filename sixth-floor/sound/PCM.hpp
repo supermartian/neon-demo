@@ -5,6 +5,13 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#ifdef __wasm__
+#include <array>
+namespace Music {
+constexpr int rate = 48000, frames = 7200000;
+inline std::array<uint8_t, 120000> tracks;
+inline const auto& envelopes() { return tracks; }
+#else
 #include <arm_neon.h>
 #include "Recording.hpp"
 #include <compression.h>
@@ -57,6 +64,7 @@ inline void render(float* dst, int start, int n) {
     for (; i < 2 * n; ++i)
         dst[i] = src[i] * (1.f / 32768);
 }
+#endif
 // The eight 100 Hz envelopes are stored by track. Interpolate on the
 // sample clock so arbitrary seeks land on exactly the same animation state.
 inline float curve(int tr, int s) {

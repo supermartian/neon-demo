@@ -27,8 +27,8 @@ struct Slot {
 static Slot slots[3];
 static unsigned seq;
 static dispatch_semaphore_t ready;
-static Tex geoColor, geoDepth, indirect, shadowZ, hdr, depth, screen, mirror, mirrorZ, smallA, smallB,
-    tinyA, tinyB;
+static Tex geoColor, geoDepth, indirect, shadowZ, hdr, depth, screen, through, mirror, mirrorZ, smallA,
+    smallB, tinyA, tinyB;
 static Geometry mesh;
 constexpr auto rgba = MTLPixelFormatRGBA16Float, bgra = MTLPixelFormatBGRA8Unorm,
                zfmt = MTLPixelFormatDepth32Float;
@@ -123,6 +123,7 @@ static void setup() {
     hdr = target(rgba);
     depth = target(zfmt);
     screen = target(bgra);
+    through = target(bgra);
     smallA = target(rgba, W / 4, H / 4);
     smallB = target(rgba, W / 4, H / 4);
     tinyA = target(rgba, W / 12, H / 12);
@@ -172,14 +173,16 @@ static void ensure(Buf __strong& b, size_t bytes) {
 }
 static std::atomic<int> failed;
 static std::vector<double> gpuTimes;
-static void render(int sample, id<CAMetalDrawable> surface = nil, Buf copy = nil, bool sync = true,
-                   bool probe = false) {
+// The inner set is rendered through the puncture or cornea before crossing
+// its surface. Encode both passes in the same queue, with separate upload slots.
+// No previous drawable or accumulated transition state is required on seek.
+static void renderSet(int sample, id<CAMetalDrawable> surface, Buf copy, bool sync, bool probe,
+                      bool inner, float distance) {
     // Evaluate a one-frame shutter from absolute sample time, even after a seek.
-    // Stop at the edit boundary. Lens-only evaluation builds no additional geometry.
+    // The shutter can straddle every music cue on this continuous stretch.
     Frame prior = {};
     if (sample >= ScoreMotion::cuts[28] && sample < ScoreMotion::cuts[34]) {
-        const int* cut = std::upper_bound(ScoreMotion::cuts + 28, ScoreMotion::cuts + 35, sample);
-        int old = std::max(*(cut - 1), sample - Step);
+        int old = std::max(ScoreMotion::cuts[28], sample - Step);
         beginScene(old);
         Stork::flight = 1;
         Stork::hinge = .009f;
@@ -191,13 +194,15 @@ static void render(int sample, id<CAMetalDrawable> surface = nil, Buf copy = nil
         prior.fwd.w = timeSec;
     }
     compose(sample);
+    if (inner)
+        frame.eye.xyz += frame.fwd.xyz * distance;
     if (probe)
         frame.hor.w = 1;
     frame.lastEye = prior.eye;
     frame.lastRight = prior.right;
     frame.lastUp = prior.up;
     frame.lastForward = prior.fwd;
-    bool flooded = timeSec >= 146.25f;
+    bool flooded = timeSec >= 144.64f;
     bool reflective = timeSec >= 110.625f && timeSec < 116.25f;
     size_t regular[MeshCount];
     for (int j = 0; j < RawMesh; j++)
@@ -298,7 +303,7 @@ static void render(int sample, id<CAMetalDrawable> surface = nil, Buf copy = nil
     blurPass(cmd, smallA, smallB, 0, 1, 0);
     blurPass(cmd, smallB, tinyA, 1.4, 0, 0);
     blurPass(cmd, tinyA, tinyB, 0, 1.4, 0);
-    Pass p = startPass(cmd, surface ? surface.texture : screen);
+    Pass p = startPass(cmd, inner ? through : surface ? surface.texture : screen);
     [p setFragmentBytes:&frame length:sizeof(frame) atIndex:0];
     bindMaps(p);
     [p setFragmentTexture:hdr atIndex:0];
@@ -307,6 +312,8 @@ static void render(int sample, id<CAMetalDrawable> surface = nil, Buf copy = nil
     [p setFragmentTexture:depth atIndex:3];
     [p setFragmentTexture:baseMap atIndex:9];
     [p setFragmentTexture:indirect atIndex:8];
+    [p setFragmentTexture:inner ? screen : through atIndex:4];
+    [p setFragmentBytes:&distance length:sizeof(float) atIndex:1];
     full(p, finishPS);
     [p endEncoding];
     if (copy) {
@@ -338,6 +345,24 @@ static void render(int sample, id<CAMetalDrawable> surface = nil, Buf copy = nil
         if (cmd.status != MTLCommandBufferStatusCompleted)
             exit(5);
     }
+}
+static void render(int sample, id<CAMetalDrawable> surface = nil, Buf copy = nil, bool sync = true,
+                   bool probe = false) {
+    // Pre-roll the next set along its entrance axis. The forward displacement
+    // and its derivative both reach zero at the first score sample of that set.
+    float window = 0;
+    for (int id : {15, 16, 23}) {
+        int entry = ScoreMotion::cuts[id];
+        float remain = (entry - sample) / 48000.f;
+        float duration = id == 15 ? .61f : id == 16 ? 1.11f : .61f;
+        if (remain <= 0 || remain >= duration)
+            continue;
+        float q = remain / duration;
+        float dolly = id == 15 ? .24f : id == 16 ? 4.3f : 1.68f;
+        renderSet(entry, nil, nil, false, false, true, -dolly * q * q);
+        window = 1 - q;
+    }
+    renderSet(sample, surface, copy, sync, probe, false, window);
 }
 static void metrics(const char* name, std::vector<double> a) {
     if (a.empty())

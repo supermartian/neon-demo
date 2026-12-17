@@ -310,8 +310,7 @@ inline void tower(int seed, int lod) {
 inline void field(float t) {
     now = t;
     box(V{0, -.095f, 0}, V{2200, .17f, 2200}, 0x417881, WATER);
-    if (t >= 142.5f && t < 146.25f)
-        return;
+
     constexpr C rice[] = {0x7d8528, 0x496122, 0x909a34, 0x56731f, 0x9a9a43, 0x8c8a2c};
     for (int i = -18; i <= 18; i++)
         for (int j = -12; j <= 12; j++) {
@@ -331,8 +330,7 @@ inline void field(float t) {
                 box(V{x, .102f, z}, V{w - 1.57f, .062f, l - 1.71f}, 0x3b717c, WATER);
         }
     for (int i = 0; i < 4; i++) {
-        if (t >= 135.f && i == 1)
-            continue;
+
         push(V{0, 0, 0}, V{0, i * PI * .5f, 0});
         forestWall(658, -506, 86, i * 163);
         pop();
@@ -348,26 +346,18 @@ inline void cable(V a, V b, float sag, float radius, C color = wire) {
         prev = p;
     }
 }
-inline void street(float t) {
-    bool longLens = t >= 5.625f;
-    float a = .21f * t / 5.625f + .79f * smooth(.44f, 5.54f, t), b = smooth(5.625f, 7.5f, t);
-    if (!longLens) {
-        // oblique, from across the narrow air shaft to just underneath the eaves
-        camera(V{-8.93f + 5.1f * a, 7.81f + .44f * a, 12.59f + 1.09f * a},
-               V{2.17f + 2.54f * a, 13.8f + .43f * a, 5.64f}, 50.3f - 5.68f * a, -.037f);
-        light(V{.46f, .85f, .56f}, 0xffedcd, 0x2167af, 0xb1d0eb, .00135f, .77f, .253f);
-    } else {
-        camera(V{-.37f + 1.74f * b, 10.32f + .91f * b, 12.19f + .856f * b}, V{79, 9.596f, -4.11f},
-               25.61f - 3.18f * b, .001f);
-        light(V{.46f, .85f, .56f}, 0xffedcd, 0x3d74a8, 0x81b4de, .00327f, .739f, .302f);
-    }
-    tower(64, 0);
-    for (int i = 1; i <= (longLens ? 28 : 3); i++) {
+// The opening dolly and the fall use the basin as their common origin.
+// The hose is on the fourth landing. Below it the shaft continues past
+// street level, with the second rank of windows visible in the drop.
+constexpr V outlet = {0, 34.35f, 0};
+constexpr V blockBase = outlet - V{1.946f, 12, 7.86f};
+inline void street() {
+    for (int i = 1; i <= 28; i++) {
         int lod = i < 4 ? 1 : (i < 9 ? 2 : 3);
-        push(V{i * 22.8f, 0, longLens ? 0.f : -60.1f});
+        push(V{i * 22.8f, 0, 0});
         tower(64, lod);
         pop();
-        if (longLens) {
+        {
             push(V{i * 22.8f - 8.3f, 0, 26.4f}, V{0, PI, 0});
             tower(64, i < 3 ? 1 : (i < 7 ? 2 : 3));
             pop();
@@ -381,24 +371,15 @@ inline void street(float t) {
             }
         }
     }
-    if (!longLens) {
-        groveTree(V{17.f, 1, -12.f}, 9.f, 488, 0);
-        groveTree(V{21.f, 1, -12.f}, 12.f, 555, 0);
-    }
-    if (!longLens)
-        for (int i = 0; i < 3; i++)
-            cable(V{-12, 19.1f - i * .21f, 8.109f + i * .49f},
-                  V{47, 13.15f - i * .27f, 10.41f + i * .56f}, 1.7f, .017f);
-    if (!longLens)
-        cable(V{-6, 16.25f, 10}, V{48, 15.73f, 4}, 1.8f, .019f);
-    push(V{0, 0, 0}, V{0, longLens ? -PI * .5f : -1.16f, 0});
-    if (!longLens)
-        forestWall(58, -80.f, 29.92f, 7, true);
-    else
-        forestWall(516, -628, 142, 46, false);
+    for (int i = 0; i < 3; i++)
+        cable(V{-12, 19.1f - i * .21f, 8.109f + i * .49f}, V{47, 13.15f - i * .27f, 10.41f + i * .56f},
+              1.7f, .017f);
+    cable(V{-6, 16.25f, 10}, V{48, 15.73f, 4}, 1.8f, .019f);
+    push(V{}, V{0, -PI * .5f, 0});
+    forestWall(516, -628, 142, 46, false);
     pop();
     box(V{243, -.2f, 0}, V{777, .4f, 76}, 0x928976, CONCRETE);
-    if (longLens) {
+    {
         // Pavers and drain joints keep the street legible beyond the nearest trees.
         for (int e : {-1, 1}) {
             float sz = e < 0 ? 8.865f : 17.86f;
@@ -427,58 +408,26 @@ inline void droplet(V p, float r, float stretch = 1) {
     ball(p, side, 0xcceaff, DROP);
     ball(p + side * V{-.413f, .563f, .68f}, V{.123f, .107f, .148f} * r, 0xfffbee, GLOW);
 }
-inline void waterClose(float t) {
-    float u = smooth(7.5f, 11.14f, t);
-    float h = .58f + .58f * u + .08f * beat(4, .22f);
-    float d = .009f + .01f * smooth(.27f, 1, u) + .001f * beat(4);
-    light(V{-.451f, .85f, .56f}, 0xffedcd, 0x507eaa, 0xc6d8e9, .006f, .81f, .343f);
-    camera(V{.127f - .086f * u, -.098f + .049f * u, .402f - .15f * u},
-           V{-.058f + .041f * u, .013f - .014f * u, 0}, 32 - 6 * u - .35f * beat(4, .21f),
-           .11f - .076f * u);
-    tubeTip(V{0, 0, 0}, 1, true);
-    V p = {0, -d * h, 0};
-    cone(V{0, -.001f, 0}, p, .008f - .005f * u, d * .97f, 0x9ed6f3, DROP);
-    droplet(p, d, h);
-    push(V{-1.4f, -10.95f, -8.4f}, V{0, -.22f, 0});
-    tower(64, 1);
-    pop();
-}
-inline void canyon(float t) {
-    bool side = t >= 13.125f;
-    float s = t - 11.25f, a = s / 1.875f, b = (t - 13.125f) / 5.625f;
-    float drift = .21f * b + .34f * smooth(.0f, .242f, b) + .055f * smooth(.242f, .684f, b) +
-                  .395f * smooth(.655f, 1.f, b);
-    float y = side ? -4.463f - 23.87f * drift : -4.463f * a * a;
-    V p = {1.946f + .047f * sinf(t * 2), y, 7.86f};
-    light(V{.38f, .79f, .57f}, 0xffebd4, 0x4874a5, 0xaccadb, side ? .017f : .009f, .798f, .329f);
-    if (!side) {
-        V offset = lerp(V{.14f, .005f, .588f}, V{.046f, .319f, .007f}, smooth(.0f, .43f, a));
-        camera(p + offset, p + V{-.063f, -.026f, .029f}, 44 + 22 * a, -.404f * smooth(.0f, .77f, a));
-    } else {
-        V offset = {-.42f - .721f * smooth(.13f, .61f, b), .046f + .172f * sinf(b * 7),
-                    .677f + .129f * cosf(b * 7)};
-        camera(p + offset, p + V{-.117f, -.047f, .017f}, 52 - 14 * b + .79f * beat(0, .17f),
-               .1f - .28f * b);
-    }
-    droplet(p, side ? .038f : .043f, 1.12f + .102f * sinf(11 * t));
-    if (side) {
-        // A second rank beyond the facade, with successively smaller mullions.
+inline void shaft(float y) {
+    // Keep seed and detail tied to an absolute storey, including the one
+    // currently passing behind the water. Cull only beyond the visible run.
+    int j = int(floorf(y / 3));
+    box(V{0, -110, 0}, V{290, 1, 240}, 0x8e7c61, CONCRETE);
+    if (timeSec > 8.55f)
         for (int k = 0; k < 5; k++) {
-            int floor = int(floorf(y / 3));
-            for (int i = -4; i <= 5; i++) {
-                push(V{19.02f + 17.4f * k, (floor + i) * 3.f, -2.72f});
-                storey(44 + i + k, k < 2 ? 1 : 2);
+            for (int i = -5; i <= 6; i++) {
+                push(V{19.02f + 17.4f * k, (j + i) * 3.f, -2.72f});
+                storey(74 + j + i + k, k < 2 ? 1 : 2);
                 pop();
             }
         }
-    }
-    int j = int(floorf(y / 3));
-    for (int i = 3; i >= -(side ? 7 : 56); --i) {
-        int lod = (i >= -1 && i <= 1) ? 0 : ((i > -4) ? 1 : (i > -10 ? 2 : 3));
-        float h = 3.f * (j + i);
+    for (int floor = std::min(1, j + 4); floor >= -37; --floor) {
+        int i = floor - j;
+        int lod = i >= -2 ? 0 : (i > -6 ? 1 : (i > -13 ? 2 : 3));
+        float h = 3.f * floor;
         push(V{0, h, 0});
-        storey(101 + j + i, lod);
-        if (lod < 2) {
+        storey(68 + floor, lod, floor == 1);
+        if (lod < 2 && floor < -1 && floor > -12) {
             for (int m = 0; m < 12; m++) {
                 float x = 1.53f + m * .191f;
                 box(V{x, .55f, 7.27f}, V{.068f, .04f, .771f}, m % 3 == 0 ? rust : iron, METAL);
@@ -499,31 +448,12 @@ inline void canyon(float t) {
             box(V{2.52f, .901f, 7.628f}, V{2.028f, .023f, .018f}, rust, METAL);
         }
         pop();
-        if (!side) {
-            push(V{0, h, 18.19f}, V{0, PI, 0});
-            storey(64, i > -5 ? 1 : (i < -17 ? 3 : 2));
-            pop();
-            if (i < -2)
-                for (int k : {-1, 1}) {
-                    push(V{16.3f * k, h, 0});
-                    storey(64, 3);
-                    pop();
-                    push(V{16.3f * k, h, 18.19f}, V{0, PI, 0});
-                    storey(64, 3);
-                    pop();
-                }
-        }
+        push(V{0, h, floor >= -4 ? 26.4f : 18.19f}, V{0, PI, 0});
+        storey(91 + floor, i > -5 ? 1 : (i < -17 ? 3 : 2), floor == 1);
+        pop();
     }
 }
-inline void enamelSet() {
-    for (int j = -1; j >= -20; j--) {
-        push(V{-2.f, j * 3.f, -7.91f});
-        storey(j + 59, j > -4 ? 1 : 2);
-        pop();
-        push(V{-2.f, j * 3.f, 9.75f}, V{0, PI, 0});
-        storey(j + 40, j > -7 ? 2 : 3);
-        pop();
-    }
+inline void stand() {
     pot(V{-.469f, .02f, -.341f}, 29, 1.18f);
     box(V{-.462f, .002f, -.429f}, V{.46f, .045f, .425f}, rust, METAL);
     for (int k : {-1, 1}) {
@@ -533,16 +463,82 @@ inline void enamelSet() {
     for (int i = -4; i <= 4; i++)
         rod(V{-.352f, -.012f, i * .071f}, V{.352f, -.012f, i * .071f}, .012f, iron, METAL);
 }
-inline void enamel(float t) {
-    float v = .17f * smooth(18.75f, 19.48f, t) + .83f * smooth(20.12f, 22.42f, t);
-    light(V{.5f, .95f, .39f}, 0xfff0d9, 0x568cd7, 0xb7d6ed, .015f, .84f, .43f);
-    camera(lerp(V{.711f, 1.281f, .463f}, V{0, .78f, .18f}, v), V{0, .07f, 0}, 46 - 10 * v,
-           -.647f + .647f * v);
-    enamelSet();
-    Puppet::basin(22.49f);
+inline void enamelSet() {
+    push(blockBase + V{0, 12, 0});
+    shaft(-34);
+    pop();
+    stand();
+}
+inline void descent(float t) {
+    light(V{.46f, .85f, .56f}, 0xffedcd, 0x2167af, 0xb1d0eb, .00135f, .77f, .253f);
+    relight(smooth(4, 6, t), V{.46f, .85f, .56f}, 0xffedcd, 0x3d74a8, 0x81b4de, .00327f, .739f, .302f);
+    relight(smooth(6.65f, 8.5f, t), V{-.451f, .85f, .56f}, 0xffedcd, 0x507eaa, 0xc6d8e9, .006f, .81f,
+            .343f);
+    relight(smooth(10.92f, 13.3f, t), V{.38f, .79f, .57f}, 0xffebd4, 0x4874a5, 0xaccadb, .017f, .798f,
+            .329f);
+    relight(smooth(17.4f, 20, t), V{.5f, .95f, .39f}, 0xfff0d9, 0x568cd7, 0xb7d6ed, .015f, .84f, .43f);
+
+    // Hold the vanishing point down the street before banking in under the pipe.
+    static constexpr Mark approach[] = {
+        {0, {-8.93f, 7.81f, 12.59f}, {2.17f, 13.8f, 5.64f}, 50.3f, -.037f},
+        {3.9f, {-5, 8.24f, 13.49f}, {4.3f, 14, 5.62f}, 45, -.037f},
+        {5.85f, {-.55f, 10.43f, 12.45f}, {16, 10.25f, 9.45f}, 25, .004f},
+        {6.58f, {.54f, 11.03f, 12.18f}, {11, 10.75f, 10.52f}, 23, .028f},
+        {7.16f, {1.53f, 11.48f, 10.35f}, {2.68f, 12.13f, 7.88f}, 36, .123f},
+        {7.84f, {2.076f, 11.902f, 8.28f}, {1.89f, 12.013f, 7.86f}, 32, .11f},
+        {8.38f, {2.051f, 11.911f, 8.194f}, {1.905f, 12.01f, 7.86f}, 30, .093f},
+        {11.25f, {1.987f, 11.951f, 8.112f}, {1.929f, 11.993f, 7.86f}, 26, .034f}};
+    float u = smooth(7.5f, 11.14f, t);
+    float h = .58f + .58f * u + .08f * beat(4, .22f);
+    float radius = .009f + .01f * smooth(.27f, 1, u) + .001f * beat(4);
+    float a = sat((t - 11.25f) / 1.875f), b = sat((t - 13.125f) / 5.625f);
+    float drift = .21f * b + .34f * smooth(0, .242f, b) + .055f * smooth(.242f, .684f, b) +
+                  .395f * smooth(.655f, 1, b);
     float gap = 22.5f - t;
-    if (gap > .01f)
-        droplet(V{.074f * gap, .092f + .421f * gap * gap, 0}, .019f, 1.22f);
+    float arrive = smooth(18.08f, 19.36f, t);
+    V drop = outlet + V{.047f * sinf(t * 2) * smooth(11.25f, 12.5f, t),
+                        -radius * h - 4.44f * a * a - 23.87f * drift, 0};
+    drop = lerp(drop, V{.074f * gap, .092f + .421f * gap * gap, 0}, arrive);
+    if (t < 11.25f)
+        travel(approach, t, blockBase);
+    else {
+        // Rotate about the drop, then overtake it. Avoid the straight-down
+        // singularity by keeping a small horizontal lead through the dive.
+        static constexpr Mark pursuit[] = {
+            {11.25f, {.041f, -.027f, .252f}, {-.017f, .015f, 0}, 26, .034f},
+            {11.92f, {.151f, .197f, .359f}, {-.031f, 0, 0}, 48, -.16f},
+            {12.41f, {.073f, .426f, .183f}, {-.023f, -.035f, .005f}, 65, -.404f},
+            {13.84f, {-.409f, .104f, .804f}, {-.117f, -.047f, .017f}, 52, .1f},
+            {16.5f, {-1.13f, -.075f, .65f}, {-.117f, -.047f, .017f}, 44, -.062f},
+            {17.74f, {-.82f, .15f, .838f}, {-.078f, -.16f, .01f}, 47, -.21f},
+            {18.93f, {.23f, .74f, .54f}, {-.058f, -.37f, .015f}, 51, -.51f},
+            {19.7f, {.59f, 1.1f, .41f}, {0, .07f, 0}, 45, -.47f},
+            {20.61f, {.45f, 1.01f, .35f}, {0, .07f, 0}, 43, -.32f},
+            {22.5f, {0, .78f, .18f}, {0, .07f, 0}, 36, 0}};
+        travel(pursuit, t, drop * (1 - smooth(18.45f, 19.7f, t)));
+    }
+    if (t < 8.55f) {
+        push(blockBase);
+        street();
+        pop();
+    }
+    push(blockBase + V{0, 12, 0});
+    shaft(drop.y - outlet.y);
+    pop();
+    if (t < 13.25f) {
+        tubeTip(outlet, 1, true);
+        rod(outlet + V{-.17f, .1f, 0}, outlet + V{-.17f, .1f, -1.7f}, .024f, iron, METAL);
+        float neck = 1 - smooth(11.25f, 11.54f, t);
+        if (neck > 0)
+            cone(outlet - V{0, .001f, 0}, drop, (.008f - .005f * u) * neck, radius * .97f * neck,
+                 0x9ed6f3, DROP);
+    }
+    if (t > 10) {
+        stand();
+        Puppet::basin(22.49f);
+    }
+    droplet(drop, mix(mix(radius, .04f, smooth(11.25f, 12.56f, t)), .019f, arrive),
+            mix(h, 1.12f + .102f * sinf(11 * t), smooth(11.25f, 12.56f, t)));
 }
 inline V floorPosition(int level, float t) {
     float j = float(level);
@@ -636,83 +632,89 @@ struct Skim {
             }
     }
 };
-inline void runway(float t, bool lensOnly = false) {
-    float u = (t - 120.f) / 3.75f, w = (t - 123.75f) / 3.75f;
-    if (t < 123.75f) {
-        float phase = ScoreMotion::flightPhase(sampleTime);
-        V lead = {47 + u * 48.75f, 6.69f + .69f * u + .36f * sinf(phase), 3.9f};
-        Skim path;
-        V toe = path.claw(t);
-        float dip = .46f + .54f * smooth(120, path.a, t) - .48f * smooth(path.b + .25f, 123.88f, t);
-        constexpr float scale = .84f;
-        V scout = toe - Stork::toe(phase, dip) * scale;
-        float fall = smooth(.012f, .363f, u), sweep = smooth(.28f, .72f, u),
-              rise = smooth(.736f, 1.f, u);
-        V close = {-2.97f + 4.05f * sweep, .286f + .186f * sweep, 3.36f - 1.19f * sweep};
-        V eye = lerp(lerp(lead + V{-13.29f, -.82f, 13.27f}, toe + close, fall),
-                     toe + V{2.68f, .74f, 8.41f}, rise);
-        V aim = lerp(lerp(lead + V{-5.17f, -2.48f, 3.35f},
-                          toe + V{.86f - 1.17f * sweep, 1.08f - .66f * sweep, .04f}, fall),
-                     toe + V{1.79f, .97f, -.51f}, rise);
-        camera(eye, aim, 53 + 13 * sinf(PI * fall) - 9.f * fall + 8 * rise,
-               -.228f + .306f * fall - .145f * sweep + .227f * rise);
-        if (lensOnly)
-            return;
-        style = 4;
-        field(t);
-        light(V{-.55f, .48f, -.71f}, 0xffe5aa, 0x105aa7, 0xb2d9ed, .0025f, .94f, .41f);
-        push(lead);
-        Stork::bird(phase, 0);
+inline void scout(float t, float phase) {
+    Skim path;
+    V toe = path.claw(t);
+    float dip = .46f + .54f * smooth(120, path.a, t) - .48f * smooth(path.b + .25f, 123.88f, t);
+    constexpr float scale = .84f;
+    V scout = toe - Stork::toe(phase, dip) * scale;
+    push(scout, V{}, V{scale, scale, scale});
+    Stork::wader(phase, 0, dip);
+    V knot = Stork::lowTie(phase, dip);
+    pop();
+    path.spray(t);
+    // Follow the near ankle back into the wake, across the claw's dry
+    // interval and out to the thread which unbuttons the facade.
+    V first = path.claw(t - .156f);
+    first.y = .023f;
+    first.z += .37f;
+    cable(knot, first, .028f, .026f, vermilion);
+    for (int i = 1; i <= 32; i++) {
+        V next = path.claw(t - .156f - .052f * i);
+        next.y = .013f;
+        next.z += .37f;
+        rod(first, next, .019f, vermilion, CLOTH);
+        first = next;
+    }
+}
+// Keep the changing floor, the window, the sill and the basin in one space.
+// The aerial pullback has to clear the houses and trees at z=110 in both
+// directions before it can settle at the level of a paw.
+inline void homeward(float t) {
+    static constexpr Mark path[] = {
+        {123.75f, {85, 8.88f, 21}, {74, .2f, 11.2f}, 46, .017f},
+        {124.96f, {53, 11.21f, 18.62f}, {2, 9.34f, 7.92f}, 34, .067f},
+        {126.26f, {6.07f, 13.75f, 25.7f}, {-.36f, 11.1f, 5.78f}, 47, -.013f},
+        {127.5f, {-10, 9.83f, 24.12f}, {-.7f, 12.8f, 4.98f}, 53, -.065f},
+        {128.59f, {-9.61f, 5.41f, 16.68f}, {1, 12.6f, 3}, 46, .016f},
+        {130.02f, {-6.24f, 11.11f, 19.8f}, {1, 19.31f, 3}, 41, -.10f},
+        {131.52f, {12.9f, 38.6f, 98.61f}, {15, 35.6f, 0}, 53, -.061f},
+        {133.11f, {56.46f, 56.3f, 213}, {85, 39.8f, 0}, 44, -.011f},
+        {134.61f, {62.7f, 55.9f, 222}, {104, 39.8f, 0}, 41},
+        {135.51f, {15, 41.9f, 133}, {56, 32, 0}, 47, .047f},
+        {136.34f, {-19.2f, 6.39f, 23.9f}, {13, 5.83f, 5.5f}, 35, .011f},
+        {137.29f, {-15.73f, .77f, 14.16f}, {11, 1.18f, 5.95f}, 25},
+        {138.78f, {-11.13f, .69f, 12.13f}, {9.68f, 1.15f, 5.95f}, 26},
+        {140.33f, {-3.75f, .8f, 10.57f}, {1.32f, 1.31f, 6.62f}, 38, -.018f},
+        {142.05f, {.125f, .599f, 8.32f}, {.392f, .322f, 6.84f}, 46, -.007f},
+        {143.39f, {.47f, .331f, 7.447f}, {.392f, .225f, 6.876f}, 34, .006f},
+        {144.66f, {.423f, .461f, 7.473f}, {.392f, .163f, 6.876f}, 35, .006f},
+        {145.52f, {-.34f, .54f, 8.25f}, {.19f, .249f, 7.19f}, 42, -.02f},
+        {146.87f, {-1.93f, .331f, 8.267f}, {-.146f, .382f, 7.309f}, 33},
+        {150, {-2.202f, .264f, 8.339f}, {.43f, .304f, 7.561f}, 34.38f}};
+    travel(path, t);
+}
+inline void evening(float t) {
+    style = 4;
+    light(V{-.55f, .48f, -.71f}, 0xffe5aa, 0x105aa7, 0xb2d9ed, .0025f, .94f, .41f);
+    relight(smooth(123, 125, t), V{-.671f, .74f, .08f}, 0xffedc6, 0x275a99, 0xb9d8ef, .0024f, .889f,
+            .41f);
+    relight(smooth(126.33f, 128.84f, t), V{.72f, .281f, .68f}, 0xffdb9d, 0x12579c, 0xbee2e6, .0021f,
+            .826f, .387f);
+    relight(smooth(129.87f, 132.66f, t), V{.848f, .147f, -1}, 0xffbb68, 0x163967, 0xe78553, .00134f,
+            .682f, .29f);
+    relight(smooth(134.16f, 136.72f, t), V{.93f, .51f, .38f}, 0xffddac, 0x1859a1, 0xd4dcc4, .00241f,
+            .751f, .34f);
+    relight(smooth(137, 140.92f, t), V{.777f, .784f, .577f}, 0xffedcd, 0x2167af, 0xb1d0eb, .00155f,
+            .793f, .295f);
+}
+inline void gable(float t) {
+    float w = (t - 123.75f) / 3.75f;
+    for (int j = 0; j < 16; j++) {
+        push(V{0, 3.f * j, 0});
+        storey(79 - j, j < 4 ? 0 : j < 9 ? 1 : 2, true, j == 15);
         pop();
-        Stork::flock(lead, t, 1252);
-        push(scout, V{}, V{scale, scale, scale});
-        Stork::wader(phase, 0, dip);
-        V knot = Stork::lowTie(phase, dip);
-        pop();
-        path.spray(t);
-        // Follow the near ankle back into the wake, across the claw's dry
-        // interval and out to the thread which unbuttons the facade.
-        V first = path.claw(t - .156f);
-        first.y = .023f;
-        first.z += .37f;
-        cable(knot, first, .028f, .026f, vermilion);
-        for (int i = 1; i <= 32; i++) {
-            V next = path.claw(t - .156f - .052f * i);
-            next.y = .013f;
-            next.z += .37f;
-            rod(first, next, .019f, vermilion, CLOTH);
-            first = next;
-        }
-    } else {
-        float x = 63.f - 73.f * (1.f - (1 - w) * (1 - w));
-        V eye = {x, 9.83f + 5.f * sinf(w * PI), 10.12f + 14.f * smooth(0, .68f, w)};
-        camera(eye, V{-.7f, 10.8f + 2.f * w, 4.98f}, 29 + 24.f * smooth(.25f, .98f, w) + .38f * beat(3),
-               .097f - .162f * w);
-        if (lensOnly)
-            return;
-        style = 4;
-        field(t);
-        light(V{-.671f, .74f, .08f}, 0xffedc6, 0x275a99, 0xb9d8ef, .0024f, .889f, .41f);
-        for (int j = 0; j < 16; j++) {
-            push(V{0, 3.f * j, 0});
-            storey(64 + j, j < 7 ? 1 : 2, j == 15);
-            pop();
-        }
-        // Keep the entire camera orbit clear, including the close, fast pan.
-        for (int j = 0; j < 54; j++) {
-            int row = j / 18, slot = j % 18;
-            float x = -127.f + 15.f * slot + 4.f * rnd(j + 69) + 21.f * w;
-            float z = -19.f - 19.f * row - 3.4f * rnd(j * 51);
-            float y = 18.7f + 6.f * row + 6.f * rnd(834 + j);
-            escort(V{x, y, z}, j, t, j < 18 ? 1 : 2, .94f);
-        }
-        // A pair feeds the unwinding thread from beyond the gable.
-        V tip = escort(V{-35.f + 14.f * w, 12.15f + 1.72f * w, 11.f + 4.88f * w}, 23, t, 1, .91f, PI);
-        escort(V{-53.f + 17.f * w, 16.34f - w, 6.f + 3.f * w}, 31, t, 1, .97f, PI);
+    }
+    {
         float release = 15.56f * smooth(.05f, .945f, w);
         V end = {7.82f - release, 9.108f, 8.17f};
-        cable(end, V{105, 11.47f, 8.31f}, .37f + .31f * beat(1), .068f, vermilion);
-        cable(end, tip, .61f + .25f * beat(1), .048f, vermilion);
+        V wake = Skim{}.claw(std::min(t, 123.75f) - 1.81f);
+        wake.y = .013f;
+        wake.z += .37f;
+        float retract = smooth(.46f, 1, w);
+        cable(end, lerp(wake, end, retract), (.37f + .31f * beat(1)) * (1 - retract), .041f, vermilion);
+        V tip = V{-35.f + 14.f * w, 12.15f + 1.72f * w, 11.f + 4.88f * w};
+        cable(end, lerp(tip, end, retract), (.61f + .25f * beat(1)) * (1 - retract), .048f, vermilion);
         for (int j = 0; j < 23; j++) {
             float out = smooth(-.12f, .76f, release - j * .696f);
             float x = 7.75f - j * .693f;
@@ -725,28 +727,100 @@ inline void runway(float t, bool lensOnly = false) {
         }
     }
 }
-inline void unfold(float t) {
-    style = 4;
-    float a = (t - 127.5f) / 3.75f, b = (t - 131.25f) / 3.75f, c = (t - 135.f) / 3.75f;
-    int count = 16;
-    if (t < 131.25f) {
-        float ramp = .21f * a + .79f * smooth(.053f, .9f, a);
-        camera(V{-11.21f + 6.33f * ramp, 4.33f + 7.f * ramp, 15.56f + 4.1f * ramp},
-               V{1, 11.f + 8.31f * ramp, 3.f}, 47 - 6.f * ramp, .05f - .16f * ramp);
-        light(V{.72f, .281f, .68f}, 0xffdb9d, 0x12579c, 0xbee2e6, .0021f, .826f, .387f);
-    } else if (t < 135) {
-        float wide = .15f * b + .85f * smooth(.015f, .78f, b);
-        camera(V{49.f + 14.f * b, 47.6f + 9.2f * wide, 143.f + 83.f * wide},
-               V{43.f + 61.f * wide, 39.8f, 0}, 40.34f, -.021f * (1 - b));
-        light(V{.848f, .147f, -1.f}, 0xffbb68, 0x163967, 0xe78553, .00134f, .682f, .29f);
-    } else {
-        float settle = smooth(.091f, .611f, c);
-        camera(V{-18.81f + 6.f * c, 7.97f - 7.31f * settle, 21.78f - 9.54f * settle},
-               V{11.f, 12.24f - 11.06f * settle, 5.95f}, 28.f - 4.38f * settle);
-        light(V{.93f, .51f, .38f}, 0xffddac, 0x1859a1, 0xd4dcc4, .00241f, .751f, .34f);
+inline void escorts(float t) {
+    float w = (t - 123.75f) / 3.75f, lift = smooth(126.3f, 129.f, t);
+    // Keep the entire camera orbit clear, including the close, fast pan.
+    for (int j = 0; j < 54; j++) {
+        int row = j / 18, slot = j % 18;
+        float x = -127.f + 15.f * slot + 4.f * rnd(j + 69) + 21.f * w;
+        float z = -19.f - 19.f * row - 3.4f * rnd(j * 51);
+        float y = 18.7f + 6.f * row + 6.f * rnd(834 + j);
+        escort(V{x, y + lift * 90, z}, j, t, j < 18 ? 1 : 2, .94f);
     }
+    // A pair feeds the unwinding thread from beyond the gable.
+    escort(V{-35.f + 14.f * w, 12.15f + 1.72f * w + 90 * lift, 11.f + 4.88f * w}, 23, t, 1, .91f, PI);
+    escort(V{-53.f + 17.f * w, 16.34f - w + 90 * lift, 6.f + 3.f * w}, 31, t, 1, .97f, PI);
+}
+inline void runway(float t, bool lensOnly = false) {
+    float u = (t - 120.f) / 3.75f;
+    if (t < 123.75f) {
+        float phase = ScoreMotion::flightPhase(sampleTime);
+        V lead = {47 + u * 48.75f, 6.69f + .69f * u + .36f * sinf(phase), 3.9f};
+        Skim path;
+        V toe = path.claw(t);
+        float fall = smooth(.012f, .363f, u), sweep = smooth(.28f, .72f, u),
+              rise = smooth(.736f, 1.f, u);
+        V close = {-2.97f + 4.05f * sweep, .286f + .186f * sweep, 3.36f - 1.19f * sweep};
+        V eye = lerp(lerp(lead + V{-13.29f, -.82f, 13.27f}, toe + close, fall),
+                     toe + V{2.68f, .74f, 8.41f}, rise);
+        V aim = lerp(lerp(lead + V{-5.17f, -2.48f, 3.35f},
+                          toe + V{.86f - 1.17f * sweep, 1.08f - .66f * sweep, .04f}, fall),
+                     toe + V{1.79f, .97f, -.51f}, rise);
+        float bank = smooth(122.91f, 123.75f, t);
+        camera(lerp(eye, V{85, 8.88f, 21}, bank), lerp(aim, V{74, .2f, 11.2f}, bank),
+               53 + 13 * sinf(PI * fall) - 9.f * fall + 8 * rise - 6 * bank,
+               -.228f + .306f * fall - .145f * sweep + .227f * rise - .143f * bank);
+        if (lensOnly)
+            return;
+        evening(t);
+        field(t);
+        push(lead, V{.045f * cosf(phase), .005f, .047f * sinf(phase * .5f)});
+        Stork::bird(phase, 0);
+        pop();
+        Stork::flock(lead, t, 1252);
+        if (t > 122.38f)
+            gable(t);
+        scout(t, phase);
+    } else {
+        homeward(t);
+        if (lensOnly)
+            return;
+        evening(t);
+        field(t);
+        escorts(t);
+        gable(t);
+    }
+}
+inline void sill(float t) {
+    V p = {.392f, .04f, 6.876f};
+    landing();
+    tubeTip(p + V{0, .315f, 0}, 1.1f, false);
+    box(p + V{0, -.024f, 0}, V{.74f, .051f, .59f}, 0x847967, CONCRETE);
+    push(p);
+    Puppet::basin(t);
+    pop();
+    float dtime = t - ScoreMotion::splash + .2f;
+    float gap = std::max(.0f, dtime);
+    if (t < ScoreMotion::splash) {
+        float dist = .301f - 4.904f * gap * gap;
+        droplet(p + V{0, dist, 0}, .013f + .008f * smooth(142.5f, 144.08f, t), 1.15f);
+    } else if (t < ScoreMotion::splash + .87f) {
+        float phase = t - ScoreMotion::splash;
+        ring(p + V{0, .103f, 0}, V{0, 1, 0}, .018f + .235f * phase, .0031f, 0xf4f7ed, CERAMIC);
+        if (phase < .2f)
+            for (int i = 0; i < 13; i++)
+                ball(p + V{phase * .64f * cosf(2.4f * i),
+                           .103f + phase * (.2f - phase) * (6 + 6 * rnd(i)),
+                           phase * .64f * sinf(2.4f * i)},
+                     V{.004f, .009f, .004f}, 0xcbe9ee, DROP);
+    }
+    {
+        float step = std::max(-1.59f, t - ScoreMotion::footfall);
+        V cat = Landing::world(Landing::root(step));
+        push(cat, V{0, Landing::yaw, 0});
+        Puppet::cat(t, step);
+        pop();
+    }
+}
+inline void unfold(float t) {
+    evening(t);
+    homeward(t);
+    float a = (t - 127.5f) / 3.75f;
+    int count = 16;
+    if (t < 129)
+        escorts(t);
     field(t);
-    if (t >= 135.f) {
+    if (t >= 131.f) {
         meadow(t);
         for (int j = 0; j < 50; j++) {
             int n = 6631 + j;
@@ -754,9 +828,9 @@ inline void unfold(float t) {
             groveTree(V{x, 0, z}, 7.6f + 12.4f * rnd(n + 81), n, 2);
         }
     }
-    if (t >= 131.25f && t < 135.f) {
+    if (t >= 128.25f && t < 136.f) {
         for (int j = 0; j < 27; j++) {
-            push(V{-13.f, 3.f * j, -11.f});
+            push(V{-13.f, 3.f * j - 81 * (1 - smooth(128.25f, 131, t)), -11.f});
             storey(33 + j, j % 3 == 1 ? 1 : 2, j == 26);
             pop();
         }
@@ -770,22 +844,24 @@ inline void unfold(float t) {
     for (int j = 0; j < count; j++) {
         V p = floorPosition(j, t);
         push(p);
-        int lod = t < 131.25f ? (j < 4 ? 0 : (j < 9 ? 1 : 2))
-                              : (t >= 135 ? (j > 12 ? 0 : (j > 8 ? 1 : 2)) : 2);
-        storey(79 - j, lod, true, j == count - 1 || t >= 135.f);
+        int lod = j < 4 || j > 12 ? 0 : 1;
+        storey(79 - j, lod, true, j == count - 1 || t >= 131.25f);
+        if (j == 15 && t > 135)
+            sill(t);
         if (t < 131.25f) {
             for (int x = -7; x <= 7; x += 2)
                 box(V{float(x), -.042f, 0}, V{.21f, .168f, 9.94f}, 0x98775e, CONCRETE);
             for (int i : {-7, -5, 1, 5, 7})
                 rod(V{float(i), 0, 4.94f}, V{float(i) + .106f, -2.32f, 4.94f}, .015f, iron);
         }
-        if (t < 131.25f && j > 0) {
+        if (t > 127.5f && t < 131.25f && j > 0) {
             // Pull the last few stitches free from each opening in succession.
             float peel = smooth(.029f * j, .47f + .029f * j, a);
+            float draw = smooth(0, .22f, a);
             if (peel < 1) {
                 V peg = {-7.874f + 15.748f * peel, .17f, 6.99f};
                 float jump = .12f * beat(2, .12f);
-                cable(peg, peg + V{-11.3f, 1.75f * peel, -.27f}, .21f + jump, .028f, vermilion);
+                cable(peg, peg + V{-11.3f, 1.75f * peel, -.27f}, .21f + jump, .028f * draw, vermilion);
                 for (int k = 0; k < 11; k++) {
                     float xk = -7.874f + 1.43f * k;
                     if (xk < peg.x)
@@ -795,7 +871,7 @@ inline void unfold(float t) {
                         float u = arc / 7.f;
                         V next = {xk + 1.43f * u, .145f + .145f * sinf(PI * u),
                                   6.895f + .168f * sinf(PI * u)};
-                        rod(prev, next, .023f, vermilion, CLOTH);
+                        rod(prev, next, .023f * draw, vermilion, CLOTH);
                         prev = next;
                     }
                 }
@@ -806,19 +882,19 @@ inline void unfold(float t) {
             cone(V{x, -.56f, 4.17f}, V{x, -.38f, 4.17f}, .451f, .114f, 0x3f614b, METAL);
         }
         pop();
-        if (t >= 131.25f) {
+        if (t >= 129.f) {
             // Each level has a team. Shift forward of the facade by more
             // than a full wingspan; vertical clearance turns into horizontal
             // spacing before descent. Their flight continues after release.
             float fly = std::max(.0f, t - 134.56f);
             float rise = smooth(134.52f, 136.44f, t);
-            V wing = {p.x + 9.8f + 4.f * fly,
+            V wing = {p.x + 9.8f + 4.f * fly + 51.f * (1 - smooth(129, 131.25f, t)),
                       8.f + 5.258f * j + 8.f * fly + 16.f * smooth(133.39f, 135.f, t),
                       17.4f + rise * 4};
             V anchor = escort(wing, j, t, 2, .62f);
             V bridle = p + V{8.09f, 2.08f, 6.24f};
-            if (fly < .37f) {
-                float out = smooth(0, .37f, fly);
+            if (fly < .37f && t > 130.f) {
+                float out = 1 - smooth(130, 131.25f, t) + smooth(0, .37f, fly);
                 cable(bridle, lerp(anchor, bridle, out), .39f * (1 - out), .053f, vermilion);
             }
             for (int i = 1; i < 4; i++) {
@@ -842,61 +918,28 @@ inline void unfold(float t) {
     }
 }
 inline void finale(float t) {
-    style = 0;
-    light(V{.777f, .784f, .577f}, 0xffedcd, 0x2167af, 0xb1d0eb, .00155f, .793f, .295f);
-    float a = smooth(138.75f, 142.5f, t), b = smooth(142.5f, 146.25f, t), c = smooth(146.25f, 150, t);
-    V p = {.392f, .04f, 6.876f};
+    evening(t);
+    homeward(t);
+
     field(t);
-    bool close = t >= 142.5f && t < 146.25f;
+    bool close = t >= 142.45f && t < 144.67f;
     if (!close)
         meadow(t);
-    landing();
+    sill(t);
     // Reflected line of trees beyond the end of the row of houses.
     if (!close)
-        for (int j = 0; j < 59; j++) {
+        for (int j = 0; j < 50; j++) {
             int n = 6631 + j;
-            float x = 118.f + 21.1f * rnd(n), z = -26 + 3.3f * j;
-            groveTree(V{x, 0, z}, 6.71f + 7.66f * rnd(n + 81), n, 2);
+            float x = 270.f + 27.f * rnd(n), z = -136 + 5.6f * j;
+            groveTree(V{x, 0, z}, 7.6f + 12.4f * rnd(n + 81), n, 2);
         }
-    for (int i = 0; i < (close ? 1 : 25); i++) {
+    for (int i = 0; i < (close ? 1 : 16); i++) {
         push(V{i * 17.25f, 0, 0});
-        storey(64 + i, i == 0 ? 0 : (i < 4 ? 1 : 2), true);
+        storey(64 + i, i < 3 ? 0 : 1, true);
         pop();
     }
-    tubeTip(p + V{0, .315f, 0}, 1.1f, false);
-    box(p + V{0, -.024f, 0}, V{.74f, .051f, .59f}, 0x847967, CONCRETE);
-    push(p);
-    Puppet::basin(t);
-    pop();
-    float dtime = t - ScoreMotion::splash + .2f;
-    float gap = std::max(.0f, dtime);
-    if (t < ScoreMotion::splash) {
-        float dist = .301f - 4.904f * gap * gap;
-        droplet(p + V{0, dist, 0}, .013f + .008f * smooth(142.5f, 144.08f, t), 1.15f);
-    } else if (t < ScoreMotion::splash + .87f) {
-        float phase = t - ScoreMotion::splash;
-        ring(p + V{0, .103f, 0}, V{0, 1, 0}, .018f + .235f * phase, .0031f, 0xf4f7ed, CERAMIC);
-        if (phase < .2f)
-            for (int i = 0; i < 13; i++)
-                ball(p + V{phase * .64f * cosf(2.4f * i),
-                           .103f + phase * (.2f - phase) * (6 + 6 * rnd(i)),
-                           phase * .64f * sinf(2.4f * i)},
-                     V{.004f, .009f, .004f}, 0xcbe9ee, DROP);
-    }
-    if (t < 142.5f) {
-        camera(lerp(V{-3.92f, .79f, 10.71f}, V{.12f, .59f, 8.4f}, a),
-               lerp(V{1.39f, 1.37f, 6.62f}, p + V{0, .282f, -.036f}, a), 38 + 9 * a, -.018f * (1 - a));
-    } else if (t < 146.25f) {
-        camera(p + V{.092f - b * .076f, .248f + .211f * b, .571f + .032f * b},
-               p + V{0, .203f - .089f * b, 0}, 34.3f + .3f * b, .006f);
-    } else {
-        float step = t - ScoreMotion::footfall;
-        V cat = Landing::world(Landing::root(step));
-        push(cat, V{0, Landing::yaw, 0});
-        Puppet::cat(t, step);
-        pop();
-        camera(lerp(V{-1.88f, .346f, 8.254f}, V{-2.202f, .264f, 8.339f}, c),
-               lerp(V{-.18f, .388f, 7.298f}, V{.43f, .304f, 7.561f}, c), 32.7f + 1.68f * c);
+    float step = t - ScoreMotion::footfall;
+    {
         int j = 0;
         for (const auto& contact : Landing::steps) {
             if (contact.h > 0)
@@ -928,14 +971,8 @@ inline void finale(float t) {
 inline void scene(float t) {
     now = t;
     style = 0;
-    if (t < 7.5f)
-        street(t);
-    else if (t < 11.25f)
-        waterClose(t);
-    else if (t < 18.75f)
-        canyon(t);
-    else if (t < 22.5f)
-        enamel(t);
+    if (t < 22.5f)
+        descent(t);
     else if (t < 127.5f)
         runway(t);
     else if (t < 138.75f)

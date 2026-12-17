@@ -116,10 +116,12 @@ float3 atmosphere(float3 d, constant Frame& f, texture2d<half> day, texture2d<ha
     float3 L = exp2(float3(day.sample(panoSampler, uv, level(lod)).rgb) * 9.) - 1.;
     float3 c = L * float3(.029, .032, .039);
     c = mix(c, c * float3(1.5, 1.14, .82), smoothstep(.4f, 1.65f, c.g));
-    if (t >= 127.5 && t < 138.75) {
+    if (t >= 126 && t < 141) {
         float2 q = float2(.600 + u, 1. - hgt);
         float3 a = exp2(float3(dusk.sample(panoSampler, q, level(max(0.f, lod - 1))).rgb) * 9.) - 1.;
-        float weight = t < 131.25 ? .27 : t < 135 ? .91 : .66;
+        float weight = (.27 * smoothstep(126.f, 129.f, t) + .64 * smoothstep(129.4f, 132.5f, t) -
+                        .25 * smoothstep(134.5f, 136.6f, t)) *
+                       (1. - smoothstep(137.f, 141.f, t));
         float3 warm = a * float3(.019, .013, .011) +
                       .63 * pow(max(c.g - .30f, 0.f), .72f) * float3(.94, .41, .12);
         c = mix(c, warm, weight);
@@ -140,6 +142,7 @@ fragment half4 background(Raster in [[stage_in]], constant Frame& f [[buffer(0)]
                   smoothstep(87.f, 90.f, f.params.x));
     }
     if (f.params.x >= 80.625 && f.params.x < 84.375) {
+        float3 dayColor = col;
         float3 cue = normalize(d + float3(.14, .27, .04));
         float3 cloud = min(atmosphere(cue, f, day, dusk, 1.45), 1.2f);
         float3 gradient =
@@ -150,6 +153,7 @@ fragment half4 background(Raster in [[stage_in]], constant Frame& f [[buffer(0)]
         float disk = length(d - f.sun.xyz);
         col += float3(1., .627, .205) * (.74 * exp(-20. * disk) + .076 * exp(-7. * disk));
         col += float3(1., .926, .729) * 8.6 * (1. - smoothstep(.047f, .052f, disk));
+        col = mix(dayColor, col, smoothstep(80.625f, 81.43f, f.params.x));
     }
     if (f.params.y == 1) {
         float2 p = d.xy * 1.8 + d.zx * .25;
@@ -159,7 +163,7 @@ fragment half4 background(Raster in [[stage_in]], constant Frame& f [[buffer(0)]
     return half4(half3(col), 0);
 }
 fragment half4 reflection(Geo in [[stage_in]], constant Frame& f [[buffer(0)]]) {
-    if (f.params.x >= 146.25) {
+    if (f.params.x >= 144.64) {
         if (in.world.y < -.0099 || in.tint.w == 7.)
             discard_fragment();
         float3 c = in.tint.w == 14. ? float3(.195, .124, .071) : in.tint.rgb * in.tint.rgb;
@@ -300,7 +304,7 @@ fragment half4 surface(Geo in [[stage_in]], constant Frame& f [[buffer(0)]],
             float3(.46, .048, .012) * (.34 + .66 * x) * smoothstep(.61, .96, se) * step(0., -in.tint.y);
         return half4(half3(c), 1);
     }
-    if (m == 5 && in.tex.x > 3.5 && s == 3 && t >= 76.875 && t < 80.625) {
+    if (m == 5 && in.tex.x > 3.5 && t >= 72 && t < 81.71) {
         // Warp-locked crosshatching. Fade individual threads near silhouettes.
         float2 fabric = (in.tex - float2(4., 0.)) * float2(72., 81.);
         float2 w = fwidth(fabric);
@@ -397,7 +401,15 @@ fragment half4 surface(Geo in [[stage_in]], constant Frame& f [[buffer(0)]],
         float facingSun = dot(L, surf);
         float3 reflectedRay = reflect(-v, surf);
         float gloss = saturate(dot(reflectedRay, L));
-        float beam = sin(P.x * 6. - P.y * 9. + 1.4 * sin(P.x * 7. + xpos * 2.8) + xpos * 3.);
+        float3 world = P;
+        if (t < 24.375) {
+            float dt = max(0.f, t - 23.313) * .20;
+            float3 origin =
+                float3(-.037 + .71 * dt, .1198 + dt * (2.083 - 4.905 * dt), .052 - .145 * dt);
+            world = mix(P, (P - origin) / .0915, smoothstep(23.68f, 24.375f, t));
+        }
+        float beam =
+            sin(world.x * 6. - world.y * 9. + 1.4 * sin(world.x * 7. + xpos * 2.8) + xpos * 3.);
         float caustic = pow(saturate(.5 + .5 * beam), 6.);
         float shade = s == 1 ? .85 : mix(.88 * shadow, .85, smoothstep(24.04f, 24.375f, t));
         float3 deep = mix(float3(.56, .71, .91), float3(1.1, 1.08, .98), surf.y * .5 + .5);
@@ -410,6 +422,7 @@ fragment half4 surface(Geo in [[stage_in]], constant Frame& f [[buffer(0)]],
         if (m == 18)
             living += .091 * abs(facingSun) * float3(.99, .55, .14);
         if (s == 0.) {
+            float3 airborne = living;
             float2 pt = float2(.5, .135) + float2(-P.x, P.z) / .449;
             float3 glaze = float3(enamelMap.sample(probeSampler, pt).rgb);
             float film = smoothstep(.036f, .245f, xpos - 22.5);
@@ -418,6 +431,7 @@ fragment half4 surface(Geo in [[stage_in]], constant Frame& f [[buffer(0)]],
             living =
                 mix(glaze * glaze * float3(.52, .617, .744), living, .03 + .35 * film + .62 * under);
             living += float3(1, .96, .81) * pow(gloss, 18.) * .32 * under;
+            living = mix(living, airborne, smoothstep(23.75f, 24.375f, t));
         }
         // The radiographic exposure travels from the tail to the head.
         float density = dot(coat.rgb, float3(.22, .44, .34));
@@ -581,10 +595,13 @@ fragment half4 surface(Geo in [[stage_in]], constant Frame& f [[buffer(0)]],
         mirror = mix(mirror, wall * 1.15, tower * .93);
         if (t >= 110.625 && t < 116.25 && m == 2 && D < 9) {
             constexpr sampler ms(coord::normalized, address::clamp_to_edge, filter::linear);
-            mirror =
+            mirror = mix(
+                mirror,
                 float3(reflected.sample(ms, in.pos.xy / float2(1920, 1080) + .0023 * noise(loc * 1.57))
                            .rgb) *
-                1.64;
+                    1.64,
+                smoothstep(110.625f, 111.6f, t) * (1. - smoothstep(115.3f, 116.25f, t)) *
+                    (1. - smoothstep(7.f, 9.f, D)));
         }
         if (m == 16) {
             float2 n = float2(dot(N, f.right.xyz), dot(N, f.up.xyz));
@@ -624,11 +641,11 @@ fragment half4 surface(Geo in [[stage_in]], constant Frame& f [[buffer(0)]],
         float mottle = noise(P.xz * .074);
         col = mix(base * float3(.31, .385, .30), min(waterSky, 2.2), .165 + .67 * rim) *
               (.34 + .66 * shadow) * (.72 + .34 * mottle);
-        if (t >= 146.25) {
+        if (t >= 144.64) {
             constexpr sampler ms(coord::normalized, address::clamp_to_edge, filter::linear);
             float2 ripple = float2(.004 * (noise(waves * 1.75) - .5), .012 * (w - .67));
             float3 image = float3(reflected.sample(ms, in.pos.xy / float2(1920, 1080) + ripple).rgb);
-            col = mix(col, image, .29 + .52 * rim);
+            col = mix(col, image, (.29 + .52 * rim) * smoothstep(144.64f, 145.95f, t));
         }
         col *= float3(1.06, 1., .85);
         col += pow(saturate(dot(rr, key)), 175.) * 7 * shadow;
@@ -711,7 +728,9 @@ fragment half4 surface(Geo in [[stage_in]], constant Frame& f [[buffer(0)]],
         col += float3(.075, .165, .225) * rim;
     if (s == 4 && t >= 95.625 && t < 131.25 && P.y < 14.) {
         float cloud = fbm(P.xz * .012 + float2(t * .0035, -t * .0017));
-        col *= mix(float3(.52, .61, .78), float3(1.16, 1., .84), smoothstep(.24f, .65f, cloud));
+        col *= mix(float3(1),
+                   mix(float3(.52, .61, .78), float3(1.16, 1., .84), smoothstep(.24f, .65f, cloud)),
+                   smoothstep(95.625f, 97.6f, t) * (1. - smoothstep(129.6f, 131.25f, t)));
     }
     float haze = 1. - exp(-f.sun.w * D * (s == 4 ? .32 : s == 1 ? .16 : .80));
     col = mix(col, f.hor.rgb * f.hor.rgb, haze);
@@ -777,7 +796,7 @@ fragment half4 illumination(Raster in [[stage_in]], constant Frame& f [[buffer(0
             float inside = saturate(7. - 7. * max(abs(q.x), abs(q.y)));
             air += inside * shadowZ.sample_compare(shadowSampler, uv, q.z - .00008);
         }
-        air *= min(2.7f, z) * .0056;
+        air *= min(2.7f, z) * .0056 * (1. - smoothstep(47.7f, 48.75f, f.params.x));
     }
     return half4(half(exp(-ao * .166)), half(air), half(z), 1);
 }
@@ -785,7 +804,11 @@ fragment half4 illumination(Raster in [[stage_in]], constant Frame& f [[buffer(0
 float ink(float x) {
     return smoothstep(.38f, .48f, x);
 }
+float band(float a, float b, float t) {
+    return smoothstep(a, a + .62f, t) * (1. - smoothstep(b - .62f, b, t));
+}
 fragment half4 finish(Raster in [[stage_in]], constant Frame& f [[buffer(0)]],
+                      constant float& opening [[buffer(1)]], texture2d<half> inside [[texture(4)]],
                       texture2d<half> scene [[texture(0)]], texture2d<half> glow [[texture(1)]],
                       texture2d<half> halo [[texture(2)]], depth2d<float> depth [[texture(3)]],
                       texture2d<half> ambient [[texture(8)]],
@@ -815,10 +838,12 @@ fragment half4 finish(Raster in [[stage_in]], constant Frame& f [[buffer(0)]],
     float tag = float(scene.sample(sam, uv).a);
     float occ = mix(1.f, indirect.x, saturate(tag));
     float focus = length(f.shadowC.xyz - f.eye.xyz);
-    if ((t >= 7.5 && t < 11.25) || (t >= 21.3 && t < 24.375) || (t >= 38.6 && t < 46.875) ||
-        (t >= 48.75 && t < 58.125) || (t >= 84.375 && t < 90.0) || (t >= 142.5 && t < 146.25)) {
-        float radius = saturate(abs(focus / max(.001f, dist) - 1.) - .099) *
-                       (t >= 84.375 && t < 90.0 ? 5. * (1. - smoothstep(87.68f, 90.f, t)) : 13.);
+    float lens = band(7.f, 11.9f, t) + band(21.f, 24.375f, t) + band(38.2f, 47.54f, t) +
+                 band(48.38f, 58.125f, t) + band(142.1f, 146.28f, t);
+    if (t >= 84.375 && t < 90.)
+        lens = .385 * (1. - smoothstep(87.68f, 90.f, t));
+    if (lens > 0.) {
+        float radius = saturate(abs(focus / max(.001f, dist) - 1.) - .099) * 13. * lens;
         if (radius > .8) {
             float3 cp = c;
             for (int i = 1; i <= 13; i++) {
@@ -885,8 +910,9 @@ fragment half4 finish(Raster in [[stage_in]], constant Frame& f [[buffer(0)]],
     c *= pow(max(.24f, occ), s == 2 ? 1.34 : 1.06);
     c += float3(1, .56, .21) * indirect.y * .32;
     if (s == 3) {
+        float3 natural = c + bloom * .245;
         float lum = dot(c, float3(.28, .62, .1));
-        if (t < 76.875) {
+        if (t < 77.3) {
             float2 xy = (uv - .5) * float2(3.5555556, -2) * f.eye.w;
             float3 ray = f.fwd.xyz + xy.x * f.right.xyz + xy.y * f.up.xyz;
             float2 angle = float2(.26 + .04 * sin(t * 1.2), .149);
@@ -905,7 +931,7 @@ fragment half4 finish(Raster in [[stage_in]], constant Frame& f [[buffer(0)]],
                         saturate(1.06 - dd) * (.72 + .32 * hash(float2(i, 23))) * saturate(u * .18);
                 }
             }
-            lum += shaft * .74;
+            lum += shaft * .74 * (1. - smoothstep(75.3f, 77.3f, t));
         }
         float2 stroke = px * float2(.0014, .0021);
         float2 fbr = float2(pigment.sample(tileSampler, stroke, 5).rg);
@@ -917,11 +943,10 @@ fragment half4 finish(Raster in [[stage_in]], constant Frame& f [[buffer(0)]],
         float tone = sqrt(max(lum, 0.f)) * 1.11 + .087 * lines + .054 * score + hatching * .45 +
                      (noise(px * .37) - .5) * .105;
         float3 dark = float3(.025, .076, .158), paper = float3(1., .899, .728);
-        if (t >= 76.875) {
-            dark = float3(.034, .134, .36);
-            paper = float3(1., .986, .932);
-            tone *= 1.09;
-        }
+        float bleach = smoothstep(75.2f, 77.86f, t);
+        dark = mix(dark, float3(.034, .134, .36), bleach);
+        paper = mix(paper, float3(1., .986, .932), bleach);
+        tone *= 1. + .09 * bleach;
         float red = step(.038, c.r) * step(c.g * 2.1, c.r) * step(c.b * 1.68, c.r);
         float shade = ink(tone) * .49 + ink(tone + .147) * .16 + ink(tone - .184) * .35;
         float warm = saturate(.14 + sqrt(c.r) * .99 + .082 * lines + .059 * score + hatching * .56);
@@ -929,18 +954,20 @@ fragment half4 finish(Raster in [[stage_in]], constant Frame& f [[buffer(0)]],
         c = mix(c, mix(dark, float3(.985, .168, .045), warm), red);
         c = mix(c, dark, smoothstep(.035f, .34f, ed) * .55);
         c += .082 * (noise(px * .34) - .5) + .038 * grain + hatching * .26;
-        if (t >= 76.875 && t < 80.625 && dist > 1500.) {
+        if (t >= 75.48 && dist > 1500.) {
             // Preserve the torn-paper edge where the last inked cloth sweeps up into sunlight.
             float3 sky = float3(scene.sample(sam, uv).rgb);
             float layer = smoothstep(.23f, .84f, sky.g + .043 * lines + .11 * hatching);
             float3 cobalt =
                 mix(float3(.028, .18, .46), float3(.13, .43, .80), saturate(.41 + sky.b * .28));
-            c = mix(cobalt, paper, layer) + .089 * lines + .096 * grain;
+            c = mix(c, mix(cobalt, paper, layer) + .089 * lines + .096 * grain,
+                    smoothstep(75.48f, 77.36f, t));
         }
-        if (t < 76.875)
-            c += float3(.56, .36, .22) * saturate(lum - .53);
-        if (t > 81.97)
-            c += float3(1.06, .82, .52) * smoothstep(81.97f, 82.5f, t);
+        c += float3(.56, .36, .22) * saturate(lum - .53) * (1. - smoothstep(75.f, 77.f, t));
+        if (t > 78.7) {
+            float3 film = natural * (2.51 * natural + .03) / (natural * (2.43 * natural + .59) + .14);
+            c = mix(c, pow(saturate(film), float3(.45455)), smoothstep(78.7f, 80.625f, t));
+        }
     } else {
         float backing = s == 4 ? .245 : (s == 1 ? .32 : s == 2 ? .16 : .088);
         c += bloom * backing;
@@ -950,14 +977,14 @@ fragment half4 finish(Raster in [[stage_in]], constant Frame& f [[buffer(0)]],
             c = mix(c, float3(.005, .011, .024), fade * far);
         }
         if (s == 0)
-            c *= float3(1.13, 1.068, 1.026);
+            c *= mix(float3(1.13, 1.068, 1.026), float3(1), smoothstep(23.83f, 24.375f, t));
         if (s == 4 && t > 98 && t < 127.5)
-            c *= float3(1.04, .96, .87);
+            c *= mix(float3(1), float3(1.04, .96, .87), band(98.f, 127.5f, t));
         if (s == 1)
             c += float3(.004, .014, .029) * (.40 + .23 * sin(px.y * 2.7));
         if (s == 4) {
             if (t >= 80.625 && t < 84.375) {
-                c -= bloom * .139;
+                c -= bloom * .139 * smoothstep(80.625f, 81.4f, t);
             }
             float sunZ = dot(f.sun.xyz, f.fwd.xyz);
             if (sunZ > .01) {
@@ -1032,6 +1059,45 @@ fragment half4 finish(Raster in [[stage_in]], constant Frame& f [[buffer(0)]],
     }
     float2 q = uv - .5;
     c *= 1. - dot(q, q) * (s == 2 ? .65 : .42);
+    // Register the two faces of the shared screw under the same neutral light.
+    if (abs(t - 37.5) < .55) {
+        float light = dot(c, float3(.25, .6, .15)) * (s == 1 ? .84 : 1.81);
+        light = mix(light, .073 + .326 * smoothstep(.109f, .282f, light),
+                    1. - smoothstep(.04f, .197f, abs(t - 37.5)));
+        c = mix(c, light * float3(1.09, .97, .78), 1. - smoothstep(.055f, .54f, abs(t - 37.5)));
+    }
+    if (opening > 0.) {
+        float x = smoothstep(0.f, 1.f, opening);
+        float2 coord = uv;
+        float coverage;
+        if (t < 58.125) {
+            // Anisotropic fray growing around the needle's point of contact.
+            float2 p = q * float2(1.77778, 1.26);
+            float a = atan2(p.y, p.x);
+            float r = length(p) * (.97 + .047 * sin(13. * a) + .026 * sin(127. * a));
+            float d = r - 1.31 * x * x;
+            coverage = 1. - smoothstep(-.026f, .018f, d);
+            c += float3(.79, .31, .065) * exp(-82. * abs(d)) * x;
+            coord = .5 + q * (.53 + .47 * x);
+        } else if (t < 60.) {
+            // Only rays past the geometry of the thread and its loose fibres
+            // can see the courtyard. The last millimetres clear the rim.
+            coverage = max(smoothstep(.77f, .89f, dist) * smoothstep(.0f, .59f, opening),
+                           smoothstep(.89f, 1.f, opening));
+        } else {
+            float3 p = f.shafts[8].xyz - f.eye.xyz;
+            float z = dot(p, f.fwd.xyz);
+            float2 center =
+                .5 + float2(.28125 * dot(p, f.right.xyz), -.5 * dot(p, f.up.xyz)) / (f.eye.w * z);
+            float2 d = (uv - center) * float2(1.77778, 1.);
+            float radius = .0165 / (2. * z * f.eye.w);
+            float r = length(d) / radius;
+            coverage = (1. - smoothstep(.89f, 1.04f, r)) * smoothstep(0.f, .23f, opening);
+            float magnify = 1. - smoothstep(.25f, 1.22f, radius);
+            coord = .5 + mix(q, (uv - center) * (.48 + .11 * r * r) / radius, magnify);
+        }
+        c = mix(c, float3(inside.sample(sam, coord).rgb), coverage);
+    }
     c *= 1. - smoothstep(149.66f, 150.f, t);
     return half4(half3(c), 1);
 }

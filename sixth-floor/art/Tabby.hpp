@@ -277,7 +277,7 @@ inline void draw(const Pose& pose) {
 }
 } // namespace Tabby
 inline void cat(float t, float elapsed) {
-    if (t < 60 && (t < 41.25f || t >= 47.91f))
+    if (t < 60 && (t < 39.f || t >= 49.6f))
         return;
     Tabby::Pose pose;
     pose.pose(t, elapsed);

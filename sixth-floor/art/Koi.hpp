@@ -55,6 +55,7 @@ struct Bend {
             float breath = sinf(9.39f * q + 4.4f * u);
             float roll =
                 -.5f * PI * (1.f - hop.turn) + force * (u - .5f) * .62f + .127f * breath * hop.dive;
+            roll *= 1 - smooth(1.54f, 1.875f, q);
             float pitch = .62f * bow + hop.inflate * .093f * breath;
             // The jaw leads, followed first by a vertical arch, then the caudal flick.
             pitch += .52f * bow * cosf(4.47f * u + 2.8f * smooth(.47, 1.24, q));
@@ -103,7 +104,11 @@ struct Body {
         float dy = (386 - y) * scale;
         float lateral = q * q * (.48f * wave + .21f * sinf(.5f * phase - .6f));
         float depth = lift * lateral + z * scale * (.032f + .968f * lift);
-        return v((x - 944) * scale + .11f * wave * wave * q * q, dy + lift * rise, depth);
+        // Leave the air pose tangent to the first swimming pose. The
+        // radiograph inherits the skin before its first lateral tail beat.
+        return lerp(v((x - 944) * scale, dy, z * scale),
+                    v((x - 944) * scale + .11f * wave * wave * q * q, dy + lift * rise, depth),
+                    smooth(24.375f, 25.13f, time));
     }
     V at(float x, float a) const {
         auto s = station(x);
@@ -118,8 +123,7 @@ struct Body {
         return r;
     }
     void shell() const {
-        int extent = live ? 144 : 80;
-        grid(extent, live ? 64 : 32, [&](float u, float w, int) {
+        grid(144, 64, [&](float u, float w, int) {
             float x = 310 + 1561 * u;
             float a = TAU * w;
             auto s = station(x);

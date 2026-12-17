@@ -1,0 +1,113 @@
+<!doctype html>
+<!-- Copyright (c) 2026 Yuzhong Wen · SPDX-License-Identifier: MIT -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10171c">
+<title>六楼下面还是六楼 · Another Sixth Floor</title>
+<meta name="description" content="一滴水从六楼落下，楼下还是六楼。150 秒，一镜到底的 WebGL 实时短片。">
+<meta property="og:title" content="六楼下面还是六楼 · Another Sixth Floor">
+<meta property="og:image" content="https://another-sixth-floor.pages.dev/poster.webp">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect fill='%23c33d2e' x='1' y='1' width='62' height='62' rx='10'/%3E%3Cpath fill='%23fff5de' d='M8 12L32 28 54 8 42 32 59 29 31 48 19 54 29 40Z'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+:root{background:#070a0c;color:#fff9ea;color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;--red:#d7402f;--edge:max(env(safe-area-inset-left),5vw)}
+body{margin:0;overflow:hidden}
+main,#cover,#frame{position:absolute;inset:0}
+main{isolation:isolate;background:#000;overflow:hidden}
+#frame{display:grid;place-items:center}
+canvas{width:min(100vw,177.77778vh);width:min(100vw,177.77778dvh);height:auto;aspect-ratio:16/9}
+#cover{background:#162738 url(poster.webp) center center/cover;display:flex;flex-direction:column;justify-content:center;padding:0 8vw;transition:opacity .45s ease}
+#cover::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(9,17,24,.76),rgba(6,15,25,.4) 36%,transparent 75%),linear-gradient(0deg,#10182199,transparent 28%,transparent 85%,#1421302b)}
+#cover>*{position:relative}
+.brand,footer,#options,#bar{display:flex;align-items:center}
+.brand,footer{position:absolute!important;left:var(--edge);gap:14px}
+.brand,#options{top:max(env(safe-area-inset-top),5vh);height:42px}
+.brand,footer,.english,#clock,.time{font:500 11px/1.4 "Helvetica Neue",Arial,sans-serif;letter-spacing:.21em}
+.brand{gap:13px}
+.brand b{font-size:12px;font-weight:600;letter-spacing:.36em}
+.brand svg{width:42px;height:42px}
+h1{font-family:"Songti SC",STSong,"Noto Serif CJK SC","Noto Serif SC",serif;font-weight:600;font-size:clamp(43px,min(7.8vw,11.8vh),132px);letter-spacing:.075em;line-height:1.13;margin:0 0 .25em -.04em;text-shadow:0 3px 25px #00132240}
+.english{font-size:clamp(11px,min(1.35vw,2.15vh),22px);letter-spacing:.36em;margin:.25em 0 0 .26em;font-weight:400}
+button{font:inherit;color:inherit;border:0;cursor:pointer;background:none;padding:0;display:inline-flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:5px}
+button svg{height:21px;width:21px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#launch{gap:17px;margin-top:clamp(23px,6vh,72px);align-self:flex-start;letter-spacing:.17em;font-size:14px;font-weight:500}
+#launch i{background:var(--red);width:59px;height:59px;border-radius:50%;display:grid;place-items:center;transition:transform .25s}
+#launch:enabled:hover i{transform:scale(1.09)}
+#launch:disabled{cursor:wait}
+#launch:disabled svg{border-radius:50%;border:2px solid #ffffff55;border-top-color:white;animation:turn 1s linear infinite}
+#launch:disabled path{display:none}
+@keyframes turn{to{transform:rotate(360deg)}}
+.time{font-size:12px;letter-spacing:.09em;opacity:.8;padding-left:16px;border-left:1px solid #ffffff73}
+footer{bottom:max(env(safe-area-inset-bottom),5vh);font-size:10px;letter-spacing:.17em;opacity:.8}
+#options{position:absolute;right:var(--edge);gap:6px}
+#options button,#bar button{width:42px;height:42px;flex-shrink:0}
+#options button{background:#111b254d;border-radius:50%;backdrop-filter:blur(10px)}
+#options button:hover{background:#111b2599}
+#bar{position:absolute;bottom:0;left:0;right:0;gap:18px;padding:56px var(--edge) max(4vh,env(safe-area-inset-bottom));background:linear-gradient(transparent,#000b)}
+#bar,#options{transition:opacity .32s}
+#clock{letter-spacing:.08em;font-variant-numeric:tabular-nums;white-space:nowrap}
+input{width:100%;margin:0;cursor:pointer;appearance:none;height:24px;background:linear-gradient(to right,var(--red) var(--p,0%),#fff6 var(--p,0%)) center/100% 3px no-repeat}
+input::-webkit-slider-thumb{appearance:none;background:white;width:11px;height:11px;border-radius:50%}
+input::-moz-range-thumb{background:white;width:11px;height:11px;border-radius:50%;border:0}
+#cover[aria-hidden=true],#bar[hidden],.sleep #options,.sleep #bar{visibility:hidden;opacity:0;pointer-events:none;transition:opacity .32s,visibility 0s .32s}
+.sleep{cursor:none}
+[hidden]:not(#bar){display:none!important}
+#message{position:relative;font-size:14px;max-width:76vw;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+@media (max-aspect-ratio:4/5){
+ #cover{padding:0 9vw;background-position:39% center}
+ h1{font-size:15vw}
+ .english{font-size:2.6vw}
+ .brand b{letter-spacing:.14em}
+ #bar{gap:7px}
+ #launch{margin-top:40px}
+}
+@media(max-height:480px){
+ .brand,#options{top:3vh;height:34px}
+ .brand svg,#options button{width:34px;height:34px}
+ #launch i{width:40px;height:40px}
+ footer{bottom:3vh;font-size:9px}
+ #bar{padding-bottom:2vh}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<div id="frame"><canvas aria-label="六楼下面还是六楼，WebGL 实时短片"></canvas></div>
+<section id="cover">
+  <div class="brand">
+    <svg viewBox="0 0 48 48" aria-hidden="true">
+      <rect x="2" y="2" width="44" height="44" rx="5" fill="#c83628"/>
+      <path d="M8 12l15 10L39 8l-7 17 9-3-19 13-9 4 8-10z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M8 12l18 16L39 8 23 22zM21 29l5-1 6-3-10 10z" fill="currentColor"/>
+    </svg>
+    <b>实时短片</b> WEBGL 2
+  </div>
+  <h1>六楼下面<br>还是六楼</h1>
+  <p class="english" lang="en">ANOTHER SIXTH FLOOR</p>
+  <button id="launch" disabled>
+    <i><svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 4l14 8-14 8z"/></svg></i>
+    <span id="status" aria-live="polite">加载场景</span>
+    <span class="time">02:30</span>
+  </button>
+  <div id="message" role="alert"></div>
+  <footer>© 2026 YUZHONG WEN</footer>
+</section>
+<div id="bar" hidden>
+  <button id="toggle" aria-label="暂停"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 4h3v16H6zM15 4h3v16h-3z"/></svg></button>
+  <input type="range" id="seek" aria-label="进度" min="0" max="150" step="0.01" value="0">
+  <span id="clock">00:00 / 02:30</span>
+</div>
+<div id="options">
+  <button id="sound" title="静音 (M)" aria-label="静音"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
+  <button id="expand" title="全屏 (F)" aria-label="全屏"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+</div>
+<noscript>请启用 JavaScript 以播放实时短片。</noscript>
+</main>
+<script type="module" src="player.js"></script>
+</body>
+</html>

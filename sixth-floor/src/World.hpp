@@ -2,8 +2,13 @@
 // SPDX-License-Identifier: MIT
 
 #pragma once
+#ifdef __wasm__
+#include "../web/Simd.hpp"
+#else
 #include <simd/simd.h>
 #include <arm_neon.h>
+#include <thread>
+#endif
 #include <cmath>
 #include <algorithm>
 #include <array>
@@ -15,7 +20,6 @@
 #include <cstring>
 #include <atomic>
 #include <chrono>
-#include <thread>
 using V = simd_float3;
 using F4 = simd_float4;
 using C = uint32_t;
@@ -109,6 +113,7 @@ inline void light(V dir, C key, C zen, C hor, float fog, float exposure = 1, flo
     frame.zen = colourVec(zen, ambient);
     frame.hor = colourVec(hor);
 }
+#include "Camera.hpp"
 struct Basis {
     V a = {1, 0, 0}, b = {0, 1, 0}, c = {0, 0, 1}, p = {0, 0, 0};
     inline V dir(V q) const { return a * q.x + b * q.y + c * q.z; }

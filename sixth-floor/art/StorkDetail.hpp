@@ -221,7 +221,7 @@ inline void mantleShell(bool head, int lod, bool macro) {
 inline void orbit(float s, bool macro) {
     push(V{2.016f, .365f, s * .177f}, V{0, s * .397f, .103f});
     V d = {0, 0, s};
-    float blink = macro ? 1. - smooth(.009f, .109f, fabsf(timeSec - 84.074f)) : 0.f;
+    float blink = macro ? 1. - smooth(.009f, .109f, fabsf(timeSec - 83.739f)) : 0.f;
     float narrow = 1. - .932f * blink;
     auto lid = [&](float u, float side) {
         float bulge = sqrtf(sat(1. - u * u));
@@ -263,6 +263,8 @@ inline void orbit(float s, bool macro) {
         p += d * ((1.f - u * u) * .016f * narrow - .012f * u * u * x * x);
         return p;
     };
+    if (macro && s < 0)
+        frame.shafts[8] = f4(xf[level].pt(iris(0, 0)), narrow);
     int parts = macro ? 143 : 16;
     constexpr float radii[] = {0, .375f, .628f, .718f, .915f, 1.f};
     for (int j = 0; j < parts; j++) {
@@ -1207,43 +1209,46 @@ inline void metamorphosis(float t) {
     float easeOut = smooth(83.45f, 84.56f, t);
     eye += V{-.042f, .06f, -.065f} * easeOut;
     aim += V{-.029f, -.02f, 0} * easeOut;
-    camera(hingePoint + eye, hingePoint + aim, 29.6f - 4.1f * r + 2.55f * retreat, -.022f + .019f * r);
+    // Resolve the gaze from the animated eye itself, after the neck turn.
+    float dive = smooth(83.37f, 84.14f, t);
+    V pupil = frame.shafts[8].xyz;
+    float advance = 1 - powf(1 - smooth(83.67f, 84.375f, t), 2.07f);
+    V near = pupil + V{.008f, 0, -.023f};
+    camera(lerp(hingePoint + eye, near, advance), lerp(hingePoint + aim, pupil, dive),
+           29.6f - 4.1f * r + 2.55f * retreat, -.022f + .019f * r);
     style = 4;
     V spark = hingePoint + V{.789f, .007f, -.038f};
     V upper = frame.fwd.xyz + frame.eye.w * (-1.38f * frame.right.xyz + 0.74f * frame.up.xyz);
     V sun = unitV(lerp(unitV(spark - frame.eye.xyz), unitV(upper), smooth(82.33f, 83.66f, t)));
-    light(sun, 0xffe2b3, 0x244eaa, 0x98c2ee, .003f, .98f, .51f);
+    light(V{.24f, .53f, .74f}, 0xfff1cd, 0x0a318e, 0x3761b2, .009f, .95f, .42f);
+    relight(smooth(80.625f, 81.31f, t), sun, 0xffe2b3, 0x244eaa, 0x98c2ee, .003f, .98f, .51f);
 }
 inline void sheet(float t, float wind) {
-    if (t >= 80.625f) {
-        metamorphosis(t);
-        return;
-    }
-    float u = smooth(76.875f, 78.99f, t), gust = smooth(78.56f, 80.61f, t), jitter = sinf(t * 3.9f);
-    V at = {.04f * jitter, 2.56f * gust + .044f * jitter, 2.08f * gust};
-    // The clip travels with the cloth. The clothesline and the balconies fall
-    // away beneath them after the hem has slipped off the hook.
-    push(at, V{.21f * gust * jitter, .036f * sinf(wind), .064f + .238f * sinf(wind) * gust});
+    float u = smooth(77.98f, 79.13f, t), gust = smooth(78.56f, 80.25f, t), jitter = sinf(t * 3.9f);
+    float settle = smooth(79.11f, 80.625f, t);
+    V at = {2.162f + .04f * jitter * (1 - settle) * u, .274f + .044f * jitter * (1 - settle) * u,
+            (gust - 1) * .5f * u};
+    push(at, V{.21f * gust * jitter * (1 - settle), .036f * sinf(wind) * (1 - settle),
+               mix(.064f + .238f * sinf(wind) * gust, -.05f, settle)});
     sail(t, 0);
     clasp(t, 0);
     pop();
-    if (t < 79.85f) {
-        V h = {-.25f, .169f, 0};
-        rod(h - V{0, 0, 8}, h + V{0, 0, 8}, .011f, 0x853d18, CLOTH);
-        for (int k : {-1, 1}) {
-            V p = h + V{0, 0, 2.f * k};
-            rod(p, p + V{-1.78f, -.17f, 0}, .022f, 0x443021, METAL);
-        }
+    V h = {1.912f, .443f - smooth(78.65f, 80.24f, t) * 3.2f, 0};
+    rod(h - V{0, 0, 8}, h + V{0, 0, 8}, .011f, 0x853d18, CLOTH);
+    for (int k : {-1, 1}) {
+        V p = h + V{0, 0, 2.f * k};
+        rod(p, p + V{-1.78f, -.17f, 0}, .022f, 0x443021, METAL);
     }
     for (int i = -3; i <= 4; i++) {
         push(V{4.46f * i, -5.14f, 8.34f + gust * 1.76f});
         Block::balcony(41 + i, 1);
         pop();
     }
-    V eye = lerp(V{2.81f, -.557f, -1.918f}, V{1.526f, -.301f, -1.523f}, u);
+    V eye = lerp(V{2.27f, -.45f, -1.72f}, V{1.526f, -.301f, -1.523f}, u);
+    V aim = lerp(V{.68f, 0, -.11f}, V{.493f, .041f, -.071f}, u);
     eye = lerp(eye, V{.877f, -.824f, -1.866f}, gust);
-    V focus = lerp(V{.798f, .003f, -.152f}, V{.493f, .041f, -.071f}, u);
-    focus = lerp(focus, V{.681f, .021f, -.087f}, gust);
-    camera(at + eye, at + focus, 35 + gust * 4, -.246f + .396f * gust);
-    light(V{.24f, .53f, .74f}, 0xfff1cd, 0x0a318e, 0x3761b2, .009f, .95f, .42f);
+    aim = lerp(aim, V{.681f, .021f, -.087f}, gust);
+    camera(at + lerp(eye, V{.618f, -.093f, -1.59f}, settle),
+           at + lerp(aim, V{.355f, .005f, -.097f}, settle), mix(35 + gust * 4, 29.6f, settle),
+           mix(-.23f + .38f * gust, -.022f, settle));
 }

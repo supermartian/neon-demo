@@ -15,8 +15,15 @@ MEDIA := $(wildcard media/*.webp media/face/*.webp) media/face.txt media/Tabby.s
 PLAYER := dist/SixthFloor
 
 .DELETE_ON_ERROR:
-.PHONY: all run audit app check test bench geometry verify validate monitor sanitize clips clean
+.PHONY: all run audit app check test bench continuity geometry verify validate monitor sanitize clips clean
 all: $(PLAYER)
+
+.PHONY: web web-test
+web:
+	sh web/build.sh
+
+web-test: web
+	node tests/web.mjs
 
 # bake.py creates the read-only sections and their offsets as one transaction.
 build/Data.hpp: $(MEDIA) tools/bake.py Makefile
@@ -42,13 +49,16 @@ app: $(PLAYER)
 run: $(PLAYER)
 	./$(PLAYER)
 
-check: test bench geometry validate
+check: test bench continuity geometry validate
 
 test validate verify monitor: $(PLAYER)
 	./$(PLAYER) --$@
 
 bench: build/Data.hpp
 	sh tests/check.sh
+
+continuity: $(PLAYER)
+	$(PYTHON) tests/continuity.py
 
 geometry: build/Data.hpp
 	$(PYTHON) tests/check_flight.py

@@ -332,7 +332,7 @@ inline void farmhouse(V p, float size, int seed) {
 }
 inline void riverVillage(float t) {
     // Dark horizontal belt, small farmhouses and telephone poles establish scale.
-    for (int j = t >= 135.f ? 45 : 0; j < 117; j++) {
+    for (int j = 0; j < 117; j++) {
         int k = 414 + j * 49;
         float x = -334.f + j * 6.3f + 4.18f * rnd(k),
               z = -91.f - 47.f * rnd(k + 40) - 22.f * sinf(j * .116f);
@@ -378,7 +378,7 @@ inline void riverVillage(float t) {
     };
     for (int l = 0; l < 6; l++) {
         float z = -10.f - l * 16.5f;
-        for (int j = t >= 135.f ? 1 : -44; j < 59; j++) {
+        for (int j = -44; j < 59; j++) {
             V a = edge(j, z, l), b = edge(j + 1, z, l);
             float end = z - 16.5f;
             V c = edge(j + 1, end, l), d = edge(j, end, l);
@@ -403,10 +403,7 @@ inline void meadow(float t) {
         float side = rnd(j + 1728), along = rnd(j * 61 + 79);
         float x = -11.03f + 17.61f * along + .43f * sinf(j * 9.81f),
               z = 8.95f + 4.79f * side + .86f * sinf(1.91f * x);
-        if (t >= 138.75f) {
-            if (x < .54f || z < 8.224f)
-                continue;
-        } else if (z > 11.16f - .152f * x || x < -9.3f)
+        if (x < .54f || z < 8.224f)
             continue;
         V p = {x, -.01f, z};
         for (int m = 0; m < 7; m++) {
@@ -437,7 +434,7 @@ inline void meadow(float t) {
     for (int i = -15; i < 64; i++)
         for (int j = 0; j < 13; j++) {
             int seed = i * 1717 + j * 29;
-            if (rnd(seed) < .124f || (j < 4 && i < 3) || (t >= 138.75f && i < 2 && t < 146.25f))
+            if (rnd(seed) < .124f || (j < 4 && i < 3) || i < 2)
                 continue;
             float x = i * .327f + .147f * rnd(seed + 21),
                   z = 8.26f + j * .303f + .137f * rnd(seed + 67) + .681f * sinf(i * .162f);

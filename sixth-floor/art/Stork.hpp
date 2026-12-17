@@ -73,6 +73,28 @@ inline V tether(V at, float p) {
     pop();
     return result;
 }
+// The launch courtyard lies west of the water tank on the paddy map.
+// Draw that map in balcony coordinates until the aircraft reaches cruise.
+constexpr V west = {-238.125f, 0, 0};
+inline void roofs() {
+    for (int i = -3; i < 2; i++)
+        for (int j = -4; j < 3; j++) {
+            if (j > 0 && i < 0)
+                continue;
+            push(V{-223.f + i * 20, 0, j * 26.f - 9});
+            Block::tower(i + j + 17, 2);
+            pop();
+        }
+    push(V{-218.2f, 18.16f, 15.87f});
+    rod(V{0, 1, 0}, V{0, 6.67f, 0}, 1.37f, 0xa6aaac, METAL);
+    for (int i = 0; i < 8; i++)
+        ring(V{0, 1.1f + .73f * i, 0}, V{0, 1, 0}, 1.39f, .045f, 0x665b47, METAL);
+    for (int i = -1; i <= 1; i++)
+        for (int j : {-1, 1})
+            rod(V{i * .71f, 0, j * .9f}, V{i * .71f, 1.3f, j * .9f}, .04f, 0x79391a, METAL);
+    cone(V{0, 6.67f, 0}, V{0, 7.13f, 0}, 1.47f, .21f, 0xe2d1b0, METAL);
+    pop();
+}
 inline void takeoff(float t) {
     float ph = phaseAt(t);
     sun(t);
@@ -82,7 +104,7 @@ inline void takeoff(float t) {
         metamorphosis(t);
         return;
     }
-    float v = smooth(90, 93.75f, t), w = smooth(93.75f, 95.625f, t);
+    float v = smooth(90, 93.75f, t);
     // The secondary feathers must clear even the neighbours' drying racks.
     // Leave the mounting sled straight ahead before the bird turns and banks.
     float pull = smooth(90, 92.68f, t);
@@ -101,18 +123,39 @@ inline void takeoff(float t) {
             pop();
         }
     }
-    if (t < 95.625f) {
-        if (t < 93.75f) {
-            float seconds = Unfurl::clock();
-            Unfurl::track(where, seconds);
-            push(Unfurl::wall);
-            Unfurl::rackWindow();
-            Unfurl::fixture(seconds);
-            pop();
-            if (t < 90)
-                Unfurl::bindings(seconds, ph);
-        } else
-            camera(V{1.15f - w * 1.64f, 11.43f, 5.02f - w}, V{0, 12.87f, -1.3f}, 35);
+    if (t < 93.75f) {
+        float seconds = Unfurl::clock();
+        Unfurl::track(where, seconds);
+        if (t < 90)
+            Unfurl::bindings(seconds, ph);
+    } else {
+        // Hold the exposed brackets just long enough for the bird's shadow
+        // to traverse the plaster. Reverse out above the roof in its wake.
+        static constexpr Mark depart[] = {
+            {93.75f, {2.85f, 17.27f, 28.60f}, {-3.1f, 22.89f, 15.47f}, 45.94f, .103f},
+            {94.61f, {3.71f, 14.06f, 17.2f}, {-.4f, 14.14f, 1.6f}, 39, .06f},
+            {95.39f, {.46f, 11.7f, 6.47f}, {0, 12.87f, -1.3f}, 35, -.017f},
+            {95.87f, {-.85f, 11.92f, 7.14f}, {.17f, 13.15f, -1.3f}, 36, -.042f},
+            {97.11f, {-5.26f, 22.85f, 22.34f}, {10.5f, 22.64f, -7}, 53, -.117f},
+            {98.34f, {-.67f, 27.55f, 23.69f}, {12.47f, 26.63f, 3.7f}, 49, .021f},
+            {99.375f, {10.3f, 23.81f, 19.68f}, {17.28f, 26.71f, 7.13f}, 42, -.183f}};
+        travel(depart, t, V{0, (.07f + .29f * smooth(98, 99.375f, t)) * sinf(ph), 0});
+        light(V{.18f, .335f, .57f}, 0xffd49b, 0x1746ac, 0xa0c2f4, .005f, .96f, .37f);
+        relight(smooth(95.75f, 98.1f, t), V{.64f, .39f, -.82f}, 0xffd490, 0x204aae, 0xaad7fa, .0047f,
+                .96f, .40f);
+        // The key crosses the wall with the carrier, projecting its wings
+        // onto the rectangle of clean plaster left by the sunroom.
+        relight(smooth(93.75f, 94.99f, t) * (1 - smooth(95.62f, 96.87f, t)), V{-.12f, .66f, 1},
+                0xffd49b, 0x1746ac, 0xa0c2f4, .005f, .96f, .37f);
+        float f = sat((t - 93.75f) / 5.625f), rise = smooth(94.2f, 97.5f, t);
+        float forward = 5 * f + 15.1f * powf(f, 4.51f);
+        where += V{forward, 4.92f * rise + .29f * sinf(ph) * rise, -8.34f * smooth(95.85f, 99.375f, t)};
+    }
+    push(Unfurl::wall);
+    Unfurl::rackWindow();
+    Unfurl::fixture(Unfurl::clock());
+    pop();
+    {
         // Negative space of the departed extension and four exposed mounting bolts.
         box(V{0, 9, -6.01f}, V{15, 18, 9.94f}, 0xb99f87, CONCRETE);
         for (int k = 0; k < 16; k++)
@@ -152,17 +195,11 @@ inline void takeoff(float t) {
                         ring(lerp(lo, arm, i / 7.f), V{0, 0, 1}, .076f, .014f, 0xbb8254, METAL);
                     box(arm, V{.32f, .45f, .104f}, 0x564738, METAL);
                 }
-            push(where);
-            bird(ph, 0);
-            pop();
         }
-        if (t >= 93.75f) {
-            push(V{w * 11 - 2.65f, 19.07f, 9.65f});
-            freeBird(ph, 1);
-            pop();
-        }
-        if (t >= 93.75f)
-            light(V{.18f, .335f, .57f}, 0xffd49b, 0x1746ac, 0xa0c2f4, .005f, .96f, .37f);
+        float bank = smooth(98.3f, 99.375f, t);
+        push(where, V{.045f * cosf(ph), .005f, .047f * sinf(ph * .5f)} * bank);
+        bird(ph, 0);
+        pop();
         for (float side : {-1.f, 1.f}) {
             V x = {side * 2.48f, 0, -.88f};
             rod(x, x + V{0, 18, 0}, .092f, 0x8c704a, METAL);
@@ -172,35 +209,19 @@ inline void takeoff(float t) {
             Block::condenser(1);
             pop();
         }
-        if (t < 93.75f)
-            for (float i : {-1.f, 1.f}) {
-                push(V{21 * i, 0, 12}, V{0, -i * PI * .5f, 0});
-                Block::tower(331 + int(i), 2);
-                pop();
-            }
-    } else {
-        float a = smooth(95.625f, 99.375f, t);
-        float race = .45f * a + .55f * smooth(.05f, .71f, a);
-        camera(V{-14.61f + 22.f * race, 23.76f + 11.89f * a, 24.71f - 3.61f * sinf(PI * race)},
-               V{18.61f + 5.4f * a, 21.17f + 8.2f * a, -19}, 46 + 4.7f * sinf(PI * race),
-               -.123f + .198f * race);
-        light(V{.87f, .43f, -.17f}, 0xffd9a4, 0x2449ac, 0xaacdf8, .005f, .98f, .36f);
-        for (int i = -2; i < 11; i++)
-            for (int j = 0; j < 5; j++) {
-                int k = i + j * 13;
-                push(V{18.f * i, 0, -j * 29.f - 8});
-                Block::tower(k + 60, i < 3 && j < 2 ? 1 : 3);
-                pop();
-                float f = smooth(.013f * (i + j * 8), .55f + .013f * (i + j * 8), a);
-                V p = {i * 18.f + 16 * f, 29.8f + 11 * f + 6 * rnd(k) + .47f * sinf(ph + k),
-                       -j * 29.f - 10.f};
-                push(p);
-                bird(ph + .34f * k, i < 3 && j < 2 ? 1 : 2);
-                pop();
-            }
-        push(V{-6 + 23 * a, 25.8f + 10 * a, 8.64f});
-        bird(ph, 0);
+    }
+    if (t >= 95.625f) {
+        push(-west);
+        roofs();
+        Block::field(t);
         pop();
+        flock(where, t, 1252);
+    } else {
+        for (float i : {-1.f, 1.f}) {
+            push(V{21 * i, 0, 12}, V{0, -i * PI * .5f, 0});
+            Block::tower(331 + int(i), 2);
+            pop();
+        }
     }
 }
 inline void reflection(float t) {
@@ -221,60 +242,42 @@ inline void fly(float t, bool lensOnly = false) {
     float p = phaseAt(t);
     float u = sat((t - 99.375f) / 3.75f), v = sat((t - 103.125f) / 7.5f),
           w = sat((t - 110.625f) / 5.625f), d = sat((t - 116.25f) / 3.75f);
-    V at = {47.f + (t - 120) * 13,
-            27.9f + 6.1f * u + 3 * sinf(v * PI) - 26.54f * smooth(0, 1, d) + .36f * sinf(p), 7.13f};
-    if (t < 103.125f) {
-        // A low counter-bank past the rooftop tank, then catch up to the leader.
-        float rush = smooth(.03f, .49f, u), coast = smooth(.49f, 1.f, u);
-        float arc = sinf(PI * rush);
-        camera(at + V{-6.7f + 5.61f * rush - 4.1f * coast, -4.09f + 2.39f * rush + 1.02f * coast,
-                      12.55f - 1.93f * arc + .37f * coast},
-               at + V{.28f + .61f * arc, -1.19f + .19f * rush, 0}, 42 + 5.57f * arc,
-               -.183f + .326f * rush - .158f * coast);
-    } else if (t < 110.625f) {
-        float q = smooth(0, 1, v);
-        q += .082f * sinf(PI * q) * ScoreMotion::melody(sampleTime);
-        camera(at + V{-8.f + 16 * q, -.56f + 1.8f * sinf(v * PI), 11 + 12 * sinf(v * PI)},
-               at + V{1.5f + 2 * v, -1.8f - 1.55f * sinf(v * PI), 0}, 45 + 1.32f * beat(5, .45f),
-               -.07f + .11f * q);
-
-    } else if (t < 116.25f) {
-        camera(at + V{4.33f - 5.99f * smooth(0, 1, w), -4.08f + .61f * w, 4.70f + .36f * sinf(w * PI)},
-               at + V{.53f, -2.66f, 0}, 31 + 4 * w,
-               -.061f + .13f * w + .022f * ScoreMotion::melody(sampleTime));
-    } else {
-        float plunge = .16f * d + .84f * smooth(.138f, .794f, d);
-        camera(at + V{-6.61f + 1.78f * plunge, 4.73f - 4.26f * plunge, 5.11f - 1.73f * plunge},
-               at + V{-2.19f - .62f * plunge, -.78f - .31f * plunge, 0},
-               48.f + 11.3f * sinf(plunge * PI), .221f - .437f * plunge);
-    }
+    float sink = smooth(0, 1, d);
+    V at = {47.f + (t - 120) * 13, 27.9f + 6.1f * u + 3 * sinf(v * PI) - 27.31f * sink + .36f * sinf(p),
+            7.13f - 3.23f * sink};
+    // Track in the lead bird's translating frame. The low point of the orbit
+    // faces the windows. Stay outside the feather tips when crossing the wing.
+    static constexpr Mark chase[] = {
+        {99.375f, {-6.7f, -4.09f, 12.55f}, {.28f, -1.19f, 0}, 42, -.183f},
+        {100.43f, {-3.4f, -2.8f, 10.97f}, {.89f, -1.09f, 0}, 47.6f, -.014f},
+        {101.31f, {-1.09f, -1.7f, 12.55f}, {.28f, -1, 0}, 42, .143f},
+        {103.63f, {-6.12f, -.52f, 13.56f}, {1.4f, -1.69f, 0}, 45, -.07f},
+        {106.92f, {-.42f, 1.24f, 23}, {2.5f, -3.35f, 0}, 45, -.015f},
+        {109.7f, {6.92f, -.45f, 13.1f}, {3.3f, -1.87f, 0}, 44, .04f},
+        {111.64f, {4.04f, -4.08f, 4.81f}, {.53f, -2.66f, 0}, 32, -.061f},
+        {114.99f, {-1.2f, -3.6f, 4.94f}, {.53f, -2.66f, 0}, 34, .063f},
+        {116.02f, {-3.23f, -2.17f, 6.24f}, {.05f, -2.44f, 0}, 38, .107f},
+        {117.36f, {-6.24f, 3.85f, 5.44f}, {-2.19f, -.82f, 0}, 51, .181f},
+        {118.52f, {-5.8f, 2.51f, 4.8f}, {-2.7f, -1, 0}, 59, -.059f},
+        {120, {-13.29f, -.82f, 13.27f}, {-5.17f, -2.48f, 3.35f}, 53, -.228f}};
+    float slide = .082f * sinf(PI * v) * ScoreMotion::melody(sampleTime);
+    travel(chase, t + slide, at);
     if (lensOnly)
         return;
     sun(t);
     flight = 1;
     hinge = .009f + .034f * beat(1);
-    if (t < 103.125f) {
-        light(V{.64f, .39f, -.82f}, 0xffd490, 0x204aae, 0xaad7fa, .0047f, .96f, .40f);
-        for (int i = -3; i < 2; i++)
-            for (int j = -2; j < 3; j++) {
-                push(V{-223.f + i * 20, 0, j * 26.f - 9});
-                Block::tower(i + j + 17, 2);
-                pop();
-            }
-        push(V{-218.2f, 18.16f, 15.87f});
-        rod(V{0, 1, 0}, V{0, 6.67f, 0}, 1.37f, 0xa6aaac, METAL);
-        for (int i = 0; i < 8; i++)
-            ring(V{0, 1.1f + .73f * i, 0}, V{0, 1, 0}, 1.39f, .045f, 0x665b47, METAL);
-        for (int i = -1; i <= 1; i++)
-            for (int j : {-1, 1})
-                rod(V{i * .71f, 0, j * .9f}, V{i * .71f, 1.3f, j * .9f}, .04f, 0x79391a, METAL);
-        cone(V{0, 6.67f, 0}, V{0, 7.13f, 0}, 1.47f, .21f, 0xe2d1b0, METAL);
-        pop();
-    } else if (t < 110.625f) {
-        light(V{.38f, .46f, -.93f}, 0xffdaa1, 0x2449ab, 0xbcdded, .0041f, .98f, .40f);
-    } else if (t >= 116.25f) {
-        light(V{.24f, .92f, -.31f}, 0xffda93, 0x3567bf, 0xffdfa6, .005f, .99f, .42f);
-    }
+    light(V{.64f, .39f, -.82f}, 0xffd490, 0x204aae, 0xaad7fa, .0047f, .96f, .40f);
+    relight(smooth(102, 104.25f, t), V{.38f, .46f, -.93f}, 0xffdaa1, 0x2449ab, 0xbcdded, .0041f, .98f,
+            .40f);
+    relight(smooth(109, 111.65f, t), V{.86f, .295f, -.54f}, 0xffe5b1, 0x165caf, 0x91cef2, .0038f, .95f,
+            .42f);
+    relight(smooth(115.37f, 117.35f, t), V{.24f, .92f, -.31f}, 0xffda93, 0x3567bf, 0xffdfa6, .005f,
+            .99f, .42f);
+    relight(smooth(118.1f, 120, t), V{-.55f, .48f, -.71f}, 0xffe5aa, 0x105aa7, 0xb2d9ed, .0025f, .94f,
+            .41f);
+    if (t < 105)
+        roofs();
     Block::field(t);
     flock(at, t, 1252);
     if (t < 116.25f) {
@@ -282,6 +285,8 @@ inline void fly(float t, bool lensOnly = false) {
         bird(p, 0);
         pop();
     } else {
+        if (t > 117.9f)
+            Block::scout(t, p);
         V start = tether(at, p);
         V end = at + V{-7, -at.y + .045f, 0};
         Block::cable(start, end, .65f, .037f, red);
@@ -295,10 +300,8 @@ inline void fly(float t, bool lensOnly = false) {
 inline void textile(float t) {
     style = 3;
     Block::now = t;
-    float a = smooth(60, 65.625f, t), b = smooth(65.625f, 69.375f, t), c = smooth(69.375f, 71.25f, t),
-          d = smooth(71.25f, 76.875f, t);
+    float c = smooth(69.375f, 71.25f, t), d = smooth(71.25f, 76.875f, t);
     float wind = (t - 60) * 2.3f + .066f * beat(3, .34f);
-    light(V{.29f, .91f, .22f}, 0xffdfa2, 0x11214a, 0xb4c5e6, .0066f, .96f, .435f);
     auto cloth = [&](float x, float z) {
         float edge = -25.2f + 34 * smooth(.27f, 1, d) + 1.16f * sinf(.38f * x) * d;
         z = mix(edge, 32.4f, (z + 25.2f) / 57.6f);
@@ -309,7 +312,9 @@ inline void textile(float t) {
         w -= d * (3.4f * expf(-.22f * (z - edge - 1.8f) * (z - edge - 1.8f)) + .19f * sinf(x * 3.11f));
         return V{x, 21.f + w - lift + 20.f * d * d * d, z};
     };
-    if (t < 76.875f) {
+    V base = {2.162f, -21.726f, -4};
+    if (t < 78.7f) {
+        push(base, V{0, PI, 0});
         for (int k = 0; k < 9; k++) {
             float x = (k % 3 - 1) * 5.f - 1.73f + .64f * sinf(wind * .43f + k),
                   z = (k / 3 - 1) * 6.f - 4.1f;
@@ -320,34 +325,32 @@ inline void textile(float t) {
                 radius *= 1 - smooth(.58f, .91f, d);
             if (radius < .008f)
                 continue;
-            frame.shafts[k] = f4(o, radius);
+            frame.shafts[k] = f4(xf[level].pt(o), radius);
             ball(o, V{radius, .26f, radius}, bone, GLOW);
             ring(o - V{0, .13f, 0}, V{0, 1, 0}, radius * 1.14f, .043f, red, CLOTH);
         }
-        if (d > .42f) {
+        if (d > .42f && d < .99f) {
             // A low sun appears through the advancing hem.
             V sunCenter = {-4.f, 44.f, -8.f};
-            ball(sunCenter, V{2.4f, 2.4f, 2.4f}, bone, GLOW);
+            float reach = smooth(.42f, .56f, d) * (1 - smooth(.84f, .99f, d));
+            ball(sunCenter, V{2.4f, 2.4f, 2.4f} * reach, bone, GLOW);
             for (int i = 0; i < 72; i++) {
                 float r = i * 2.4f;
-                V tip = sunCenter + V{cosf(r), 0, sinf(r)} * (2.49f + 6 * rnd(i));
+                V tip = sunCenter + V{cosf(r), 0, sinf(r)} * (reach * (2.49f + 6 * rnd(i)));
                 cone(sunCenter, tip, .051f, 0, ivory, GLOW);
             }
         }
-        if (t < 65.625f)
-            camera(V{.68f - 1.43f * a, 1.11f, 11 - 7 * a}, V{0, 9 + 4 * a, -12}, 76, -.016f + .04f * a);
-        else if (t < 69.375f) {
-            float move = .41f * b + .59f * smooth(0, .81f, b);
-            camera(V{-3.5f + 6.07f * move, 1.27f + .34f * b, 4.75f - 2.6f * b}, V{3.56f, 2.53f, -.24f},
-                   53 + beat(0), .078f - .141f * b);
-        } else if (t < 71.25f) {
+        // Bring the zip down on the line to the left of the cage. It stays
+        // attached while the camera rounds the brass slider and follows it up.
+        if (t > 64 && t < 74) {
+            float lift = 9 * (1 - smooth(65.7f, 69.25f, t)) + 14 * smooth(71, 74, t);
+            push(V{0, lift, 0});
             zipper(c, wind);
-            camera(V{-1.04f + 1.73f * c, 2.32f + 1.15f * c, 1.35f + c * 1.05f},
-                   V{-.99f + c * 1.74f, 2.31f + 1.16f * c, 0}, 44, -.03f);
-            return;
-        } else
-            camera(V{0, 1.75f + 8 * d * d, 9 - 11 * d}, V{-2, 12 + 20 * d, -4}, 68, .08f + .29f * d);
+            pop();
+        }
         courtyard(wind, d);
+        float redInk = smooth(.04f, .23f, d);
+        C dye = (C(41 + 150 * redInk) << 16) | (C(55 - 16 * redInk) << 8) | C(98 - 79 * redInk);
         for (int i = -45; i < 45; i++)
             for (int j = -45; j < 45; j++) {
                 float x = i * .72f, z = j * .72f;
@@ -360,7 +363,7 @@ inline void textile(float t) {
                     if (o.w > .75f && simd_distance(q.xz + simd_float2{.36f, .36f}, o.xz) < o.w * .65f)
                         hole = true;
                 quad(q, cloth(x + .72f, z), cloth(x + .72f, z + .72f), cloth(x, z + .72f),
-                     hole ? bone : (d > .074f ? 0xbf2713 : 0x293762), hole ? GLOW : CLOTH);
+                     hole ? bone : dye, hole ? GLOW : CLOTH);
                 if ((i % 7) == 0)
                     rod(q, cloth(x, z + .72f), .046f, d > .18f ? 0x4a2222 : red, CLOTH);
                 if ((j % 7) == 0)
@@ -368,13 +371,38 @@ inline void textile(float t) {
                 if ((i % 7) == 0)
                     rod(q + V{0, -.031f, 0}, cloth(x, z + .38f) + V{0, -.031f, 0}, .023f, bone, CLOTH);
             }
-    } else
+        pop();
+    }
+    if (t > 72)
         sheet(t, wind);
+    if (t < 77.98f) {
+        static constexpr Mark climb[] = {
+            {60, {.68f, 1.11f, 11}, {0, 9, -12}, 76, -.016f},
+            {64.17f, {-.93f, 1.16f, 5.64f}, {.13f, 11.83f, -12}, 73, .024f},
+            {66.36f, {-1.02f, 1.3f, 4.62f}, {3.51f, 2.6f, -.24f}, 54, .078f},
+            {68.11f, {1.97f, 1.59f, 2.81f}, {3.73f, 2.49f, -.24f}, 51, -.047f},
+            {69.31f, {-.776f, 2.23f, 1.83f}, {-.89f, 2.35f, 0}, 44, -.03f},
+            {71.08f, {.846f, 3.29f, 2.19f}, {.84f, 3.57f, 0}, 44, -.03f},
+            {72.62f, {.44f, 2.49f, 5.35f}, {-.65f, 11, -3.4f}, 67, .128f},
+            {74.56f, {-.14f, 6.83f, 1.87f}, {-2.04f, 22, -3.4f}, 68, .23f},
+            {75.91f, {-1.23f, 14.53f, -.29f}, {-1.55f, 22, -4}, 58, .08f},
+            {77.12f, {-2.67f, 21.19f, -2.05f}, {-.82f, 22, -3.86f}, 38, -.16f},
+            {77.98f, {-2.27f, 21.55f, -2.28f}, {-.68f, 22, -3.89f}, 35, -.23f}};
+        travel(climb, t);
+        V flip = {-1, 1, -1};
+        frame.eye.xyz = base + frame.eye.xyz * flip;
+        focus = base + focus * flip;
+        frame.right.xyz *= flip;
+        frame.up.xyz *= flip;
+        frame.fwd.xyz *= flip;
+    }
+    light(V{-.29f, .91f, -.22f}, 0xffdfa2, 0x11214a, 0xb4c5e6, .0066f, .96f, .435f);
+    relight(smooth(74, 77.2f, t), V{.24f, .53f, .74f}, 0xfff1cd, 0x0a318e, 0x3761b2, .009f, .95f, .42f);
 }
 inline void scene(float t) {
     flight = 1;
     hinge = 0;
-    if (t < 82.5f)
+    if (t < 80.625f)
         textile(t);
     else if (t < 99.375f)
         takeoff(t);
