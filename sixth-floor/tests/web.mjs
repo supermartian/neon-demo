@@ -7,6 +7,17 @@ import {gunzipSync} from "node:zlib";
 import {createHash} from "node:crypto";
 
 const load = name => readFileSync(new URL("../dist/web/" + name, import.meta.url));
+for (const [page, assets] of [
+    ["index.html", ["player.js", "poster.webp"]],
+    ["player.js", ["renderer.js", "timing.js", "Song.m4a"]],
+    ["renderer.js", ["film.bin", "textures.bin"]]
+]) {
+    const source = load(page).toString();
+    for (const asset of assets) {
+        const hash = createHash("sha256").update(load(asset)).digest("hex").slice(0,16);
+        assert.ok(source.includes(asset + "?v=" + hash), page + " references stale " + asset);
+    }
+}
 const file = gunzipSync(load("film.bin"));
 const end = 4 + file.readUInt32LE(0);
 const index = JSON.parse(file.subarray(4, end));

@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Package release assets only. No native binary, build files or pre-rendered film."""
 import gzip
+import hashlib
 import json
 import lzma
 from pathlib import Path
@@ -39,5 +40,22 @@ archive = len(metadata).to_bytes(4, 'little') + metadata + scene
 (out / 'film.bin').write_bytes(gzip.compress(archive, compresslevel=9, mtime=0))
 copyfile(media/'Song.m4a', out/'Song.m4a')
 copyfile('../LICENSE', out/'LICENSE.txt')
-for name in ('index.html', 'player.js', 'timing.js', 'renderer.js', 'poster.webp'):
-    copyfile(Path('web')/name, out/name)
+copyfile('web/poster.webp', out/'poster.webp')
+copyfile('web/timing.js', out/'timing.js')
+
+
+# Publish dependency URLs from the leaves up. An updated shader bundle then
+# changes the renderer URL, the player URL and finally the HTML entry point.
+def publish(name, dependencies):
+    source = (Path('web') / name).read_text()
+    for asset in dependencies:
+        digest = hashlib.sha256((out / asset).read_bytes()).hexdigest()[:16]
+        if asset not in source:
+            raise ValueError(f"{name} does not reference {asset}")
+        source = source.replace(asset, f"{asset}?v={digest}")
+    (out / name).write_text(source)
+
+
+publish('renderer.js', ['film.bin', 'textures.bin'])
+publish('player.js', ['renderer.js', 'timing.js', 'Song.m4a'])
+publish('index.html', ['player.js', 'poster.webp'])
